@@ -1,7 +1,7 @@
 import { api, ApiError, OfflineError, type Fetch } from "./api.js";
 import type { LocalDB } from "./db.js";
 import { uuidv7 } from "./uuid.js";
-import { MAX_OPS_PER_PUSH, type PullResponse, type PushResponse, type SyncOp, type TaskRecord } from "../../../shared/sync.js";
+import { MAX_OPS_PER_PUSH, SYNC_ENTITIES, type PullResponse, type PushResponse, type RecordMap, type SyncOp, type TaskRecord, type WritableEntity } from "../../../shared/sync.js";
 
 export type SyncState = "synced" | "syncing" | "offline" | "error";
 export interface SyncStatus {
@@ -13,6 +13,10 @@ export interface SyncStatus {
 }
 
 type Listener = (s: SyncStatus) => void;
+type Row = Record<string, unknown> & { id: string; version: number };
+
+/** Fields the server computes; the app never sends them. */
+const SERVER_FIELDS = new Set(["id", "version", "server_seq", "created_at", "created_by", "updated_at", "updated_by", "deleted_at", "is_demo", "name_key", "phone_keys"]);
 
 /**
  * Offline first sync (ADR-006). Local writes go to IndexedDB and an outbox in one transaction.
@@ -52,55 +56,56 @@ export class SyncEngine {
 
   // ---------- local writes ----------
 
-  async saveTask(input: Partial<TaskRecord> & { title: string }, id = input.id ?? uuidv7()): Promise<string> {
+  /**
+   * Creates or updates a record locally and queues it for the server, in one IndexedDB transaction.
+   * `data` holds only the fields being set; the local copy shows the change immediately.
+   */
+  async save<E extends WritableEntity>(entity: E, data: Partial<RecordMap[E]>, id: string = (data.id as string | undefined) ?? uuidv7()): Promise<string> {
     const now = new Date().toISOString();
-    await this.db.transaction("rw", this.db.tasks, this.db.outbox, async () => {
-      const existing = await this.db.tasks.get(id);
-      const data: Record<string, unknown> = { title: input.title };
-      for (const k of ["notes", "status", "priority", "due_date", "owner_user_id"] as const) if (input[k] !== undefined) data[k] = input[k];
-      const row: TaskRecord = {
-        id,
-        title: input.title,
-        notes: input.notes ?? existing?.notes ?? null,
-        status: input.status ?? existing?.status ?? "open",
-        priority: input.priority ?? existing?.priority ?? "normal",
-        due_date: input.due_date !== undefined ? input.due_date : existing?.due_date ?? null,
-        owner_user_id: input.owner_user_id !== undefined ? input.owner_user_id : existing?.owner_user_id ?? this.userId(),
-        linked_table: existing?.linked_table ?? null,
-        linked_id: existing?.linked_id ?? null,
-        version: existing?.version ?? 0,
-        server_seq: existing?.server_seq ?? 0,
-        created_at: existing?.created_at ?? now,
-        created_by: existing?.created_by ?? this.userId(),
-        updated_at: now,
-        updated_by: this.userId(),
-        deleted_at: null,
-        is_demo: 0,
-      };
-      await this.db.tasks.put(row);
-      const op: SyncOp = { idempotencyKey: uuidv7(), entity: "tasks", op: "upsert", id, baseVersion: existing && existing.version > 0 ? existing.version : null, data, clientTs: now };
+    const table = this.db.entityTable(entity);
+    const send: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(data)) if (!SERVER_FIELDS.has(k) && v !== undefined) send[k] = v;
+    await this.db.transaction("rw", table, this.db.outbox, async () => {
+      const existing = (await table.get(id)) as Row | undefined;
+      const row: Row = existing
+        ? { ...existing, ...send, updated_at: now, updated_by: this.userId() }
+        : ({ ...send, id, version: 0, server_seq: 0, created_at: now, created_by: this.userId(), updated_at: now, updated_by: this.userId(), deleted_at: null, is_demo: 0 } as Row);
+      await table.put(row);
+      const op: SyncOp = { idempotencyKey: uuidv7(), entity, op: "upsert", id, baseVersion: existing && existing.version > 0 ? existing.version : null, data: send, clientTs: now };
       await this.db.outbox.add({ ...op, attempts: 0, lastError: null });
     });
     await this.set({});
-    void this.syncSoon();
+    this.syncSoon();
     return id;
   }
 
-  async deleteTask(id: string): Promise<void> {
-    await this.db.transaction("rw", this.db.tasks, this.db.outbox, async () => {
-      const existing = await this.db.tasks.get(id);
+  async remove(entity: WritableEntity, id: string): Promise<void> {
+    const table = this.db.entityTable(entity);
+    await this.db.transaction("rw", table, this.db.outbox, async () => {
+      const existing = (await table.get(id)) as Row | undefined;
       if (!existing) return;
-      await this.db.tasks.delete(id);
-      const pendingCreate = (await this.db.outbox.where("id").equals(id).count()) > 0 && existing.version === 0;
-      if (pendingCreate) {
-        // Never reached the server: drop it locally instead of sending a create and a delete.
+      await table.delete(id);
+      if (existing.version === 0) {
+        // Never reached the server: drop its queued ops instead of sending a create and a delete.
         await this.db.outbox.where("id").equals(id).delete();
         return;
       }
-      await this.db.outbox.add({ idempotencyKey: uuidv7(), entity: "tasks", op: "delete", id, baseVersion: existing.version, clientTs: new Date().toISOString(), attempts: 0, lastError: null });
+      await this.db.outbox.add({ idempotencyKey: uuidv7(), entity, op: "delete", id, baseVersion: existing.version, clientTs: new Date().toISOString(), attempts: 0, lastError: null });
     });
     await this.set({});
-    void this.syncSoon();
+    this.syncSoon();
+  }
+
+  /** Compatibility helpers used by the tasks screen. */
+  saveTask(input: Partial<TaskRecord> & { title: string }, id?: string): Promise<string> {
+    const data: Partial<TaskRecord> = { title: input.title };
+    for (const k of ["notes", "status", "priority", "due_date", "owner_user_id", "linked_table", "linked_id"] as const) if (input[k] !== undefined) (data as Record<string, unknown>)[k] = input[k];
+    if (!id && data.owner_user_id === undefined) data.owner_user_id = this.userId();
+    return this.save("tasks", data, id ?? input.id ?? uuidv7());
+  }
+
+  deleteTask(id: string): Promise<void> {
+    return this.remove("tasks", id);
   }
 
   // ---------- sync ----------
@@ -136,7 +141,8 @@ export class SyncEngine {
       if (batch.length === 0) return;
       const ops: SyncOp[] = batch.map(({ seq: _s, attempts: _a, lastError: _l, ...op }) => op);
       const res = await api<PushResponse>("/api/sync/push", { method: "POST", body: { ops } }, this.f);
-      await this.db.transaction("rw", this.db.outbox, this.db.failedOps, this.db.tasks, async () => {
+      const tables = SYNC_ENTITIES.map((e) => this.db.entityTable(e));
+      await this.db.transaction("rw", [this.db.outbox, this.db.failedOps, ...tables], async () => {
         for (let i = 0; i < batch.length; i++) {
           const row = batch[i]!;
           const r = res.results[i];
@@ -146,8 +152,9 @@ export class SyncEngine {
             const { seq: _s, attempts: _a, lastError: _l, ...op } = row;
             await this.db.failedOps.add({ ...op, code: r.code, message: r.message, failedAt: new Date().toISOString() });
           } else {
-            const t = await this.db.tasks.get(r.id);
-            if (t && t.version < r.version) await this.db.tasks.update(r.id, { version: r.version });
+            const table = this.db.entityTable(row.entity);
+            const t = (await table.get(r.id)) as Row | undefined;
+            if (t && t.version < r.version) await table.update(r.id, { version: r.version } as never);
           }
         }
       });
@@ -158,12 +165,17 @@ export class SyncEngine {
     let cursor = (await this.db.getMeta<number>("cursor")) ?? 0;
     for (;;) {
       const res = await api<PullResponse>(`/api/sync/pull?since=${cursor}`, {}, this.f);
-      await this.db.transaction("rw", this.db.tasks, this.db.outbox, this.db.meta, async () => {
-        for (const row of res.changes.tasks) {
-          const hasPending = (await this.db.outbox.where("id").equals(row.id).count()) > 0;
-          if (hasPending) continue; // local edit not yet pushed wins locally until it is pushed
-          if (row.deleted_at) await this.db.tasks.delete(row.id);
-          else await this.db.tasks.put(row);
+      const tables = SYNC_ENTITIES.map((e) => this.db.entityTable(e));
+      await this.db.transaction("rw", [this.db.outbox, this.db.meta, ...tables], async () => {
+        for (const entity of SYNC_ENTITIES) {
+          const rows = (res.changes[entity] ?? []) as unknown as Row[];
+          const table = this.db.entityTable(entity);
+          for (const row of rows) {
+            const hasPending = (await this.db.outbox.where("id").equals(row.id).count()) > 0;
+            if (hasPending) continue; // a local edit not yet pushed wins locally until it is pushed
+            if (row.deleted_at) await table.delete(row.id);
+            else await table.put(row);
+          }
         }
         await this.db.setMeta("cursor", res.cursor);
       });

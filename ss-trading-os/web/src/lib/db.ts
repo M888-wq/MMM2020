@@ -1,5 +1,5 @@
 import Dexie, { type Table } from "dexie";
-import type { SyncOp, TaskRecord } from "../../../shared/sync.js";
+import type { CommentRecord, ContactRecord, InteractionRecord, PartyRecord, ScreeningRecord, SyncEntity, SyncOp, TaskRecord, TemplateRecord, VisitRecord } from "../../../shared/sync.js";
 
 export interface OutboxRow extends SyncOp {
   seq?: number;
@@ -22,6 +22,13 @@ export interface MetaRow {
 /** Local offline store. One per browser profile; cleared when a different user signs in on the device. */
 export class LocalDB extends Dexie {
   tasks!: Table<TaskRecord, string>;
+  parties!: Table<PartyRecord, string>;
+  contacts!: Table<ContactRecord, string>;
+  interactions!: Table<InteractionRecord, string>;
+  visits!: Table<VisitRecord, string>;
+  comments!: Table<CommentRecord, string>;
+  whatsapp_templates!: Table<TemplateRecord, string>;
+  screenings!: Table<ScreeningRecord, string>;
   outbox!: Table<OutboxRow, number>;
   failedOps!: Table<FailedOpRow, number>;
   meta!: Table<MetaRow, string>;
@@ -34,6 +41,24 @@ export class LocalDB extends Dexie {
       failedOps: "++seq, id",
       meta: "key",
     });
+    this.version(2).stores({
+      parties: "id, server_seq, name_key, sales_stage, supplier_stage, *types",
+      contacts: "id, server_seq, party_id",
+      interactions: "id, server_seq, party_id, occurred_at, next_step_due",
+      visits: "id, server_seq, party_id, planned_for, status",
+      comments: "id, server_seq, [record_table+record_id], created_at",
+      whatsapp_templates: "id, server_seq, [key+language]",
+      screenings: "id, server_seq, party_id, screened_at",
+    });
+  }
+
+  /** The Dexie table for a synced entity. */
+  entityTable(entity: SyncEntity): Table<{ id: string; version: number }, string> {
+    return this.table(entity) as unknown as Table<{ id: string; version: number }, string>;
+  }
+
+  businessTables(): Table[] {
+    return [this.tasks, this.parties, this.contacts, this.interactions, this.visits, this.comments, this.whatsapp_templates, this.screenings];
   }
 
   async getMeta<T>(key: string): Promise<T | undefined> {
@@ -50,8 +75,8 @@ export class LocalDB extends Dexie {
    * A new device id is created on the next start, so the next person can sign in on this device.
    */
   async clearBusinessData(opts: { pendingLogout?: boolean } = {}): Promise<void> {
-    await this.transaction("rw", this.tasks, this.outbox, this.failedOps, this.meta, async () => {
-      await Promise.all([this.tasks.clear(), this.outbox.clear(), this.failedOps.clear(), this.meta.clear()]);
+    await this.transaction("rw", [...this.businessTables(), this.outbox, this.failedOps, this.meta], async () => {
+      await Promise.all([...this.businessTables().map((t) => t.clear()), this.outbox.clear(), this.failedOps.clear(), this.meta.clear()]);
       await this.meta.put({ key: "signedOut", value: true });
       if (opts.pendingLogout) await this.meta.put({ key: "pendingLogout", value: true });
     });

@@ -5,7 +5,7 @@
 export const ROLES = ["owner", "partner", "staff", "accountant", "advisor"] as const;
 export type Role = (typeof ROLES)[number];
 
-export const RESOURCES = ["tasks", "users", "invites", "audit", "health", "backups", "settings", "sessions"] as const;
+export const RESOURCES = ["tasks", "users", "invites", "audit", "health", "backups", "settings", "sessions", "parties", "interactions", "templates", "screenings", "compliance", "research"] as const;
 export type Resource = (typeof RESOURCES)[number];
 
 export const ACTIONS = ["read", "create", "update", "delete"] as const;
@@ -25,6 +25,12 @@ export const MATRIX: Matrix = {
     backups: ["read", "create"],
     settings: ["read", "update"],
     sessions: ["read", "delete"],
+    parties: ALL,
+    interactions: ALL,
+    templates: ["read", "update"],
+    screenings: ["read", "create", "update"],
+    compliance: ALL,
+    research: ALL,
   },
   partner: {
     tasks: ALL,
@@ -33,15 +39,27 @@ export const MATRIX: Matrix = {
     backups: ["read", "create"],
     settings: ["read"],
     sessions: ["read", "delete"],
+    parties: ALL,
+    interactions: ALL,
+    templates: ["read", "update"],
+    screenings: ["read", "create", "update"],
+    compliance: ["read", "create", "update"],
+    research: ALL,
   },
   staff: {
     tasks: ["read", "create", "update"],
     users: ["read"],
     sessions: ["read", "delete"],
+    parties: ["read", "create", "update"],
+    interactions: ["read", "create", "update"],
+    templates: ["read"],
+    screenings: ["read"],
   },
   accountant: {
     users: ["read"],
     sessions: ["read", "delete"],
+    parties: ["read"],
+    screenings: ["read"],
   },
   // Advisors see only records explicitly shared with them (from Milestone 1). Nothing by default.
   advisor: {

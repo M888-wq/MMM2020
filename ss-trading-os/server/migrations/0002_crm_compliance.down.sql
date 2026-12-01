@@ -1,0 +1,13 @@
+DROP TABLE IF EXISTS research_leads;
+DROP TABLE IF EXISTS advisor_confirmations;
+DROP TABLE IF EXISTS registrations;
+DROP TABLE IF EXISTS screenings;
+DROP TABLE IF EXISTS sdn_names;
+DROP TABLE IF EXISTS sdn_imports;
+DROP TABLE IF EXISTS whatsapp_templates;
+DROP TABLE IF EXISTS comment_reads;
+DROP TABLE IF EXISTS comments;
+DROP TABLE IF EXISTS visits;
+DROP TABLE IF EXISTS interactions;
+DROP TABLE IF EXISTS contacts;
+DROP TABLE IF EXISTS parties;
