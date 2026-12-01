@@ -96,6 +96,9 @@ export function LoginPage() {
           {t("auth.signIn")}
         </button>
       </form>
+      <p className="muted" style={{ fontSize: "var(--fs-sm)" }}>
+        {t("auth.firstTime")}
+      </p>
     </AuthFrame>
   );
 }

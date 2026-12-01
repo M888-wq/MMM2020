@@ -63,7 +63,8 @@
     "recoveryCode": "Recovery code",
     "offlineSignIn": "You are offline. Sign in needs a connection to the server.",
     "signOutPending_one": "You have {{count}} change that has not synced. Sign out anyway and lose it?",
-    "signOutPending_other": "You have {{count}} changes that have not synced. Sign out anyway and lose them?"
+    "signOutPending_other": "You have {{count}} changes that have not synced. Sign out anyway and lose them?",
+    "firstTime": "First time here? You need an invite link to create your account. Open the link you received (it works once). There is no sign up on this page."
   },
   "sync": {
     "synced": "Synced",
