@@ -77,6 +77,7 @@ export function PartyDetailPage({ id }: { id: string }) {
             </span>
           ))}
         </div>
+        {(party.area || party.whatsapp || party.phones.length > 0 || referrer || referred.length > 0) && (
         <dl className="kv" style={{ fontSize: "var(--fs-sm)" }}>
           {party.area && (
             <>
@@ -113,6 +114,7 @@ export function PartyDetailPage({ id }: { id: string }) {
             </>
           )}
         </dl>
+        )}
         {party.notes && <p style={{ whiteSpace: "pre-wrap", margin: 0, fontSize: "var(--fs-sm)" }}>{party.notes}</p>}
         <div className="row" style={{ gap: "var(--sp-2)" }}>
           <button className="btn btn-primary btn-sm" onClick={() => setPanel(panel === "log" ? "none" : "log")} aria-expanded={panel === "log"}>
