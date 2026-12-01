@@ -5,7 +5,7 @@
 export const ROLES = ["owner", "partner", "staff", "accountant", "advisor"] as const;
 export type Role = (typeof ROLES)[number];
 
-export const RESOURCES = ["tasks", "users", "invites", "audit", "health", "backups", "settings", "sessions", "parties", "interactions", "templates", "screenings", "compliance", "research"] as const;
+export const RESOURCES = ["tasks", "users", "invites", "audit", "health", "backups", "settings", "sessions", "parties", "interactions", "templates", "screenings", "compliance", "research", "catalog", "rates", "expenses", "ledger", "cash", "partners", "documents"] as const;
 export type Resource = (typeof RESOURCES)[number];
 
 export const ACTIONS = ["read", "create", "update", "delete"] as const;
@@ -31,6 +31,13 @@ export const MATRIX: Matrix = {
     screenings: ["read", "create", "update"],
     compliance: ALL,
     research: ALL,
+    catalog: ALL,
+    rates: ALL,
+    expenses: ALL,
+    ledger: ALL,
+    cash: ALL,
+    partners: ALL,
+    documents: ALL,
   },
   partner: {
     tasks: ALL,
@@ -45,6 +52,13 @@ export const MATRIX: Matrix = {
     screenings: ["read", "create", "update"],
     compliance: ["read", "create", "update"],
     research: ALL,
+    catalog: ALL,
+    rates: ALL,
+    expenses: ALL,
+    ledger: ["read", "create"],
+    cash: ["read", "create", "update"],
+    partners: ["read", "create", "update"],
+    documents: ["read", "create"],
   },
   staff: {
     tasks: ["read", "create", "update"],
@@ -54,12 +68,24 @@ export const MATRIX: Matrix = {
     interactions: ["read", "create", "update"],
     templates: ["read"],
     screenings: ["read"],
+    catalog: ["read", "create", "update"],
+    rates: ["read", "create"],
+    expenses: ["read", "create", "update"],
+    cash: ["read"],
+    documents: ["read", "create"],
   },
   accountant: {
     users: ["read"],
     sessions: ["read", "delete"],
     parties: ["read"],
     screenings: ["read"],
+    catalog: ["read"],
+    rates: ["read"],
+    expenses: ["read"],
+    ledger: ["read"],
+    cash: ["read"],
+    partners: ["read"],
+    documents: ["read"],
   },
   // Advisors see only records explicitly shared with them (from Milestone 1). Nothing by default.
   advisor: {

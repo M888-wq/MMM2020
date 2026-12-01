@@ -1,0 +1,15 @@
+DROP TABLE IF EXISTS partnership_agreement;
+DROP TABLE IF EXISTS partner_equity_txns;
+DROP TABLE IF EXISTS transfers;
+DROP TABLE IF EXISTS expenses;
+DROP TABLE IF EXISTS expense_categories;
+DROP TABLE IF EXISTS cash_accounts;
+DROP TABLE IF EXISTS journal_lines;
+DROP TABLE IF EXISTS journal_entries;
+DROP TABLE IF EXISTS fiscal_periods;
+DROP TABLE IF EXISTS accounts;
+DROP TABLE IF EXISTS exchange_rates;
+DROP TABLE IF EXISTS market_prices;
+DROP TABLE IF EXISTS products;
+DROP TABLE IF EXISTS brands;
+DROP TABLE IF EXISTS documents;

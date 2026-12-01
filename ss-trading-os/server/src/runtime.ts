@@ -2,7 +2,7 @@ import { loadConfig, loadDotEnv, type Config } from "./config.js";
 import { openDatabase, type DB } from "./db/connection.js";
 import { appliedVersions, migrateUp, pendingMigrations } from "./db/migrate.js";
 import { snapshot } from "./backup/backup.js";
-import { runSeedIfNeeded } from "./seed.js";
+import { runNumbersSeedIfNeeded, runSeedIfNeeded } from "./seed.js";
 
 export function log(level: "info" | "warn" | "error", msg: string, extra: Record<string, unknown> = {}): void {
   console.log(JSON.stringify({ level, at: new Date().toISOString(), msg, ...extra }));
@@ -23,5 +23,6 @@ export async function bootstrap(): Promise<{ cfg: Config; db: DB }> {
     log("info", "migrations applied", { versions: applied.map((m) => m.version) });
   }
   if (runSeedIfNeeded(db)) log("info", "seed data added (8 suppliers, 6 open item tasks, WhatsApp templates, registration tracker)");
+  if (runNumbersSeedIfNeeded(db)) log("info", "seed data added (7 brand names, no prices)");
   return { cfg, db };
 }

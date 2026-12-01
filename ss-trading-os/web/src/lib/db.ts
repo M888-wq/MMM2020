@@ -1,5 +1,35 @@
 import Dexie, { type Table } from "dexie";
-import type { CommentRecord, ContactRecord, InteractionRecord, PartyRecord, ScreeningRecord, SyncEntity, SyncOp, TaskRecord, TemplateRecord, VisitRecord } from "../../../shared/sync.js";
+import type {
+  BrandRecord,
+  CashAccountRecord,
+  CommentRecord,
+  ContactRecord,
+  ExchangeRateRecord,
+  ExpenseCategoryRecord,
+  ExpenseRecord,
+  InteractionRecord,
+  MarketPriceRecord,
+  PartyRecord,
+  ProductRecord,
+  ScreeningRecord,
+  SyncEntity,
+  SyncOp,
+  TaskRecord,
+  TemplateRecord,
+  VisitRecord,
+} from "../../../shared/sync.js";
+
+/** A photo taken offline, waiting to be uploaded. Its id is already referenced by the record. */
+export interface PendingFileRow {
+  id: string;
+  blob: Blob;
+  name: string;
+  linkedTable: string | null;
+  linkedId: string | null;
+  createdAt: string;
+  attempts: number;
+  lastError: string | null;
+}
 
 export interface OutboxRow extends SyncOp {
   seq?: number;
@@ -29,6 +59,14 @@ export class LocalDB extends Dexie {
   comments!: Table<CommentRecord, string>;
   whatsapp_templates!: Table<TemplateRecord, string>;
   screenings!: Table<ScreeningRecord, string>;
+  brands!: Table<BrandRecord, string>;
+  products!: Table<ProductRecord, string>;
+  market_prices!: Table<MarketPriceRecord, string>;
+  exchange_rates!: Table<ExchangeRateRecord, string>;
+  expenses!: Table<ExpenseRecord, string>;
+  cash_accounts!: Table<CashAccountRecord, string>;
+  expense_categories!: Table<ExpenseCategoryRecord, string>;
+  pendingFiles!: Table<PendingFileRow, string>;
   outbox!: Table<OutboxRow, number>;
   failedOps!: Table<FailedOpRow, number>;
   meta!: Table<MetaRow, string>;
@@ -50,6 +88,16 @@ export class LocalDB extends Dexie {
       whatsapp_templates: "id, server_seq, [key+language]",
       screenings: "id, server_seq, party_id, screened_at",
     });
+    this.version(3).stores({
+      brands: "id, server_seq",
+      products: "id, server_seq, brand_id",
+      market_prices: "id, server_seq, product_id, observed_on, market",
+      exchange_rates: "id, server_seq, [quote+rate_type], rate_date",
+      expenses: "id, server_seq, expense_date",
+      cash_accounts: "id, server_seq",
+      expense_categories: "id, server_seq, key",
+      pendingFiles: "id",
+    });
   }
 
   /** The Dexie table for a synced entity. */
@@ -58,7 +106,24 @@ export class LocalDB extends Dexie {
   }
 
   businessTables(): Table[] {
-    return [this.tasks, this.parties, this.contacts, this.interactions, this.visits, this.comments, this.whatsapp_templates, this.screenings];
+    return [
+      this.tasks,
+      this.parties,
+      this.contacts,
+      this.interactions,
+      this.visits,
+      this.comments,
+      this.whatsapp_templates,
+      this.screenings,
+      this.brands,
+      this.products,
+      this.market_prices,
+      this.exchange_rates,
+      this.expenses,
+      this.cash_accounts,
+      this.expense_categories,
+      this.pendingFiles,
+    ];
   }
 
   async getMeta<T>(key: string): Promise<T | undefined> {

@@ -137,3 +137,41 @@ export function runSeedIfNeeded(db: DB): boolean {
   })();
   return true;
 }
+
+export const SEED_KEY_M2 = "seed.m2";
+
+/**
+ * Brands named by Marc (supplier list of 2026-11-29 and the product angle: "trusted, cheaper alternatives to
+ * Mobil 1"). Names only: no products, prices, specs or origins are seeded (SPEC R1).
+ */
+export const SEED_BRANDS: { name: string; reference?: boolean }[] = [
+  { name: "TotalEnergies" },
+  { name: "Liqui Moly" },
+  { name: "Castrol" },
+  { name: "Shell" },
+  { name: "Motul" },
+  { name: "Havoline" },
+  { name: "Mobil 1", reference: true },
+];
+
+export function runNumbersSeedIfNeeded(db: DB): boolean {
+  if (db.prepare("SELECT 1 FROM settings WHERE key = ?").get(SEED_KEY_M2)) return false;
+  const t = nowIso();
+  db.transaction(() => {
+    for (const b of SEED_BRANDS) {
+      const id = newId();
+      db.prepare("INSERT INTO brands (id, name, is_reference_competitor, notes, server_seq, created_at, updated_at) VALUES (?,?,?,?,?,?,?)").run(
+        id,
+        b.name,
+        b.reference ? 1 : 0,
+        b.reference ? "Reference competitor at the premium end (STATED by Marc, 2026-11-30)." : "Brand from the 2026-11-29 supplier outreach (STATED by Marc).",
+        nextSeq(db),
+        t,
+        t,
+      );
+    }
+    db.prepare("INSERT INTO settings (key, value_json, updated_at) VALUES (?, ?, ?)").run(SEED_KEY_M2, JSON.stringify({ at: t }), t);
+    writeAudit(db, { action: "seed", entity: "brands", after: { count: SEED_BRANDS.length } });
+  })();
+  return true;
+}

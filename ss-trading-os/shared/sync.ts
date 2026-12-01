@@ -1,9 +1,11 @@
+import type { Currency, RateType, SourceType } from "./money.js";
+
 /** Wire format shared by the PWA outbox and the server sync endpoint (ADR-006). */
 
 /** Entities the app can create and edit offline. */
-export const WRITABLE_ENTITIES = ["tasks", "parties", "contacts", "interactions", "visits", "comments"] as const;
+export const WRITABLE_ENTITIES = ["tasks", "parties", "contacts", "interactions", "visits", "comments", "brands", "products", "market_prices", "exchange_rates", "expenses"] as const;
 /** Entities the app receives offline but only changes through online screens. */
-export const READONLY_ENTITIES = ["whatsapp_templates", "screenings"] as const;
+export const READONLY_ENTITIES = ["whatsapp_templates", "screenings", "cash_accounts", "expense_categories"] as const;
 export const SYNC_ENTITIES = [...WRITABLE_ENTITIES, ...READONLY_ENTITIES] as const;
 
 export type WritableEntity = (typeof WRITABLE_ENTITIES)[number];
@@ -182,6 +184,107 @@ export interface ScreeningRecord extends BaseRecord {
   next_due: string;
 }
 
+// ---------- Milestone 2: catalog, market, rates, money ----------
+
+export interface ProvenanceFields {
+  source_type: SourceType;
+  source_url: string | null;
+  source_date: string | null;
+  source_who: string | null;
+  source_note: string | null;
+}
+
+export interface BrandRecord extends BaseRecord {
+  name: string;
+  name_ar: string | null;
+  origin_country: string | null;
+  is_reference_competitor: number;
+  notes: string | null;
+}
+
+export const PRODUCT_CATEGORIES = ["engine_oil", "gear_oil", "hydraulic_oil", "grease", "coolant", "brake_fluid", "filter", "battery", "part", "other"] as const;
+export interface ProductRecord extends BaseRecord {
+  brand_id: string | null;
+  name: string;
+  name_ar: string | null;
+  sku: string | null;
+  category: (typeof PRODUCT_CATEGORIES)[number];
+  viscosity: string | null;
+  spec: string | null;
+  pack_size: string | null;
+  unit: string | null;
+  units_per_carton: number | null;
+  barcode: string | null;
+  hs_code: string | null;
+  notes: string | null;
+  active: number;
+}
+
+export const MARKETS = ["beirut", "bekaa", "lebanon_other", "damascus_area", "syria_other"] as const;
+export const PRICE_LEVELS = ["distributor", "wholesale", "retail", "garage"] as const;
+export interface MarketPriceRecord extends BaseRecord, ProvenanceFields {
+  product_id: string | null;
+  item_text: string | null;
+  market: (typeof MARKETS)[number];
+  price_level: (typeof PRICE_LEVELS)[number];
+  amount_minor: number;
+  currency: Currency;
+  unit: string;
+  outlet_party_id: string | null;
+  outlet_text: string | null;
+  photo_doc_id: string | null;
+  lat: number | null;
+  lng: number | null;
+  confidence: "low" | "medium" | "high";
+  observed_on: string;
+  notes: string | null;
+}
+
+export interface ExchangeRateRecord extends BaseRecord, ProvenanceFields {
+  rate_date: string;
+  base: "USD";
+  quote: Exclude<Currency, "USD">;
+  rate_type: RateType;
+  buy: string | null;
+  sell: string | null;
+  rate: string;
+  notes: string | null;
+}
+
+export const CASH_METHODS = ["cash_usd", "cash_syp", "cash_lbp", "sham_cash", "bank", "card", "hawala_exchange", "other"] as const;
+export interface CashAccountRecord extends BaseRecord {
+  name: string;
+  name_ar: string | null;
+  method: (typeof CASH_METHODS)[number];
+  currency: Currency;
+  account_id: string;
+  holder_user_id: string | null;
+  active: number;
+  notes: string | null;
+}
+
+export interface ExpenseCategoryRecord extends BaseRecord {
+  key: string;
+  name_en: string;
+  name_ar: string;
+  account_id: string;
+  active: number;
+}
+
+export interface ExpenseRecord extends BaseRecord {
+  expense_date: string;
+  category_id: string;
+  cash_account_id: string;
+  amount_minor: number;
+  currency: Currency;
+  rate_id: string | null;
+  payee_party_id: string | null;
+  payee_text: string | null;
+  receipt_doc_id: string | null;
+  description: string;
+  journal_entry_id: string | null;
+}
+
 export interface RecordMap {
   tasks: TaskRecord;
   parties: PartyRecord;
@@ -191,6 +294,13 @@ export interface RecordMap {
   comments: CommentRecord;
   whatsapp_templates: TemplateRecord;
   screenings: ScreeningRecord;
+  brands: BrandRecord;
+  products: ProductRecord;
+  market_prices: MarketPriceRecord;
+  exchange_rates: ExchangeRateRecord;
+  expenses: ExpenseRecord;
+  cash_accounts: CashAccountRecord;
+  expense_categories: ExpenseCategoryRecord;
 }
 
 export interface PullResponse {

@@ -7,6 +7,7 @@ import { isUuid } from "../lib/ids.js";
 import { can } from "../../../shared/permissions.js";
 import { JSON_FIELDS, SYNC_ENTITIES, WRITABLE_ENTITIES, screeningStatus, type PullResponse, type ScreeningRecord, type ScreeningStatus, type SyncEntity, type SyncOp, type SyncOpResult } from "../../../shared/sync.js";
 import { ENTITIES, PULL_RESOURCE } from "./entities.js";
+import { LedgerError } from "../accounting/ledger.js";
 
 export const opSchema = z.object({
   idempotencyKey: z.string().refine(isUuid, "idempotencyKey must be a UUID"),
@@ -75,8 +76,9 @@ export function applyOp(db: DB, user: UserRow, deviceId: string | null, op: Sync
     result = db.transaction(() => apply(db, user, deviceId, op, requestId))();
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
-    if (!/constraint/i.test(msg)) throw e;
-    result = reject(op, "invalid", `Database rule failed: ${msg}`);
+    if (e instanceof LedgerError) result = reject(op, e.code, e.message);
+    else if (/constraint|period is locked/i.test(msg)) result = reject(op, "invalid", `Database rule failed: ${msg}`);
+    else throw e;
   }
   db.prepare("INSERT OR IGNORE INTO idempotency_keys (key, user_id, entity, entity_id, result_json, created_at) VALUES (?,?,?,?,?,?)").run(
     op.idempotencyKey,
@@ -99,8 +101,11 @@ function apply(db: DB, user: UserRow, deviceId: string | null, op: SyncOp, reque
     if (!existing || existing.deleted_at) return reject(op, "not_found", "Record not found.");
     const denied = spec.canModify?.(existing, user);
     if (denied) return reject(op, "forbidden", denied);
+    const blocked = spec.guardDelete?.(db, existing);
+    if (blocked) return reject(op, "in_use", blocked);
     const version = (existing.version as number) + 1;
     db.prepare(`UPDATE ${spec.table} SET deleted_at = ?, updated_at = ?, updated_by = ?, version = ?, server_seq = ? WHERE id = ?`).run(t, t, user.id, version, nextSeq(db), op.id);
+    spec.after?.(db, user, op.id, existing, true);
     writeAudit(db, { userId: user.id, deviceId, action: "delete", entity: spec.table, entityId: op.id, before: existing, requestId });
     return { idempotencyKey: op.idempotencyKey, status: "applied", id: op.id, version, overwrote: false };
   }
@@ -130,7 +135,9 @@ function apply(db: DB, user: UserRow, deviceId: string | null, op: SyncOp, reque
   for (const k of spec.columns) if (data[k] !== undefined) merged[k] = data[k];
   for (const k of spec.json) if (typeof merged[k] === "string") merged[k] = JSON.parse(merged[k] as string);
   const computed = spec.computed?.(merged) ?? {};
-  const cols = [...spec.columns, ...Object.keys(computed)];
+  const guardMsg = spec.guard?.(db, { ...merged, ...computed }, existing, user);
+  if (guardMsg) return reject(op, "invalid", guardMsg);
+  const cols = [...new Set([...spec.columns, ...Object.keys(computed)])];
   const values = cols.map((c) => (c in computed ? computed[c] : (toDb(merged[c], jsonSet.has(c)) ?? null)));
   const seq = nextSeq(db);
 
@@ -139,6 +146,7 @@ function apply(db: DB, user: UserRow, deviceId: string | null, op: SyncOp, reque
       `INSERT INTO ${spec.table} (id, ${cols.join(", ")}, version, server_seq, created_at, created_by, updated_at, updated_by)
        VALUES (?, ${cols.map(() => "?").join(", ")}, 1, ?, ?, ?, ?, ?)`,
     ).run(op.id, ...values, seq, t, user.id, t, user.id);
+    spec.after?.(db, user, op.id, undefined, false);
     writeAudit(db, { userId: user.id, deviceId, action: "create", entity: spec.table, entityId: op.id, after: data, requestId });
     if (op.entity === "contacts") expireLatestScreening(db, merged.party_id as string);
     return { idempotencyKey: op.idempotencyKey, status: "applied", id: op.id, version: 1, overwrote: false };
@@ -152,6 +160,7 @@ function apply(db: DB, user: UserRow, deviceId: string | null, op: SyncOp, reque
     user.id,
     op.id,
   );
+  spec.after?.(db, user, op.id, existing, false);
   const nameFields = NAME_FIELDS[op.entity] ?? [];
   if (nameFields.some((f) => data[f] !== undefined && data[f] !== existing[f])) {
     if (op.entity === "parties") expireLatestScreening(db, op.id);

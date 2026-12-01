@@ -32,6 +32,9 @@ import { archive, backupStatus, snapshot } from "./backup/backup.js";
 import { writeAudit } from "./audit.js";
 import { ComplianceError, complianceAlerts } from "./compliance/sdn.js";
 import { registerCrmRoutes } from "./routes/crm.js";
+import { MAX_DOCUMENT_BYTES, numbersAlerts, registerNumbersRoutes } from "./routes/numbers.js";
+import { LedgerError } from "./accounting/ledger.js";
+import { ensureChart } from "./accounting/coa.js";
 import { newId, isUuid } from "./lib/ids.js";
 import { nowIso } from "./lib/time.js";
 
@@ -85,6 +88,8 @@ function rateLimiter(limit: number, windowMs: number) {
 
 export function createApp(deps: AppDeps) {
   const { db, cfg } = deps;
+  // The chart of accounts is structure, not data: it must exist before any posting.
+  ensureChart(db);
   const app = new Hono<Env>();
   const routes: RouteDef[] = [];
   const authLimiter = rateLimiter(30, 60_000);
@@ -112,7 +117,10 @@ export function createApp(deps: AppDeps) {
   const smallBody = bodyLimit({ maxSize: 256 * 1024, onError: (c) => c.json({ error: "too_large", message: "Request is too large." }, 413) });
   // The OFAC list upload (two CSV files, about 7 MB) is the only large request.
   const listUpload = bodyLimit({ maxSize: 30 * 1024 * 1024, onError: (c) => c.json({ error: "too_large", message: "Files are too large." }, 413) });
-  app.use("/api/*", (c, next) => (c.req.path === "/api/compliance/sdn/upload" ? listUpload(c, next) : smallBody(c, next)));
+  const docUpload = bodyLimit({ maxSize: MAX_DOCUMENT_BYTES + 64 * 1024, onError: (c) => c.json({ error: "too_large", message: "Files must be under 8 MB." }, 413) });
+  app.use("/api/*", (c, next) =>
+    c.req.path === "/api/compliance/sdn/upload" ? listUpload(c, next) : c.req.path === "/api/documents" && c.req.method === "POST" ? docUpload(c, next) : smallBody(c, next),
+  );
 
   app.use("/api/*", async (c, next) => {
     if (c.req.method !== "GET" && c.req.header(CSRF_HEADER) !== "1") {
@@ -125,6 +133,10 @@ export function createApp(deps: AppDeps) {
   app.onError((err, c) => {
     if (err instanceof AuthError || err instanceof HttpError || err instanceof ComplianceError) {
       const status = err.status as 400;
+      return c.json({ error: err.code, message: err.message }, status);
+    }
+    if (err instanceof LedgerError) {
+      const status = err.code === "forbidden" ? 403 : err.code === "not_found" ? 404 : err.code === "conflict" ? 409 : 400;
       return c.json({ error: err.code, message: err.message }, status);
     }
     if (err instanceof z.ZodError) return c.json({ error: "invalid", message: err.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ") }, 400);
@@ -308,6 +320,7 @@ export function createApp(deps: AppDeps) {
         alerts.push({ code: "twofa_failures", message: `${r.n} wrong 2FA codes for ${r.username} in the last 24 hours.`, severity: "danger", params: { username: r.username, count: String(r.n) } });
     }
     if (can(s.user.role, "screenings", "read")) alerts.push(...complianceAlerts(db));
+    alerts.push(...numbersAlerts(db, s.user.role));
     if (remainingRecoveryCodes(db, s.user.id) < 3) alerts.push({ code: "recovery_codes_low", message: "Fewer than 3 recovery codes left.", severity: "warn" });
     return c.json({ alerts });
   });
@@ -361,6 +374,14 @@ export function createApp(deps: AppDeps) {
     body: (c, schema) => body(c as Context<Env>, schema),
     requestId: (c) => (c as Context<Env>).get("requestId"),
     fetchImpl: deps.fetchImpl,
+  });
+
+  registerNumbersRoutes({
+    db,
+    def: def as never,
+    user: (c) => session(c as Context<Env>).user,
+    body: (c, schema) => body(c as Context<Env>, schema),
+    requestId: (c) => (c as Context<Env>).get("requestId"),
   });
 
   app.all("/api/*", (c) => c.json({ error: "not_found", message: "No such API route." }, 404));
