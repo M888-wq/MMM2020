@@ -132,29 +132,17 @@ test("M1 acceptance: seed suppliers screened, offline garage visit in under 30 s
 
   // Party page: timeline, WhatsApp link with the international number, red flag notice.
   console.log(`[m1 step] party page at ${new Date().toISOString()}`);
-  console.log(`[m1 party 1] ${new Date().toISOString()}`);
   await page.goto(`${BASE}/parties`);
-  console.log(`[m1 party 2] ${new Date().toISOString()}`);
   await page.getByRole("link", { name: /Garage Al Amal/ }).click();
-  console.log(`[m1 party 3] ${new Date().toISOString()}`);
   await expect(page.getByTestId("timeline")).toContainText("Owner uses 10W-40");
-  console.log(`[m1 party 4] ${new Date().toISOString()}`);
   await page.getByRole("link", { name: "Edit" }).click();
-  console.log(`[m1 party 5] ${new Date().toISOString()}`);
   await page.getByLabel("WhatsApp number").fill("+963 944 111 222");
-  console.log(`[m1 party 6] ${new Date().toISOString()}`);
   await page.getByLabel("Notes").fill("He asked if we can sell without invoice");
-  console.log(`[m1 party 7] ${new Date().toISOString()}`);
   await expect(page.getByTestId("red-flag")).toBeVisible();
-  console.log(`[m1 party 8] ${new Date().toISOString()}`);
   await page.getByLabel("Notes").fill("Busy on weekends");
-  console.log(`[m1 party 9] ${new Date().toISOString()}`);
   await page.getByRole("button", { name: "Save" }).first().click();
-  console.log(`[m1 party 10] ${new Date().toISOString()}`);
   await page.getByRole("button", { name: "WhatsApp" }).click();
-  console.log(`[m1 party 11] ${new Date().toISOString()}`);
   await expect(page.getByTestId("wa-open")).toHaveAttribute("href", /^https:\/\/wa\.me\/963944111222\?text=/);
-  console.log(`[m1 party 12] ${new Date().toISOString()}`);
   await axe(page);
 
   // A possible match goes to a person: add a contact whose name is on the list, screen, review.

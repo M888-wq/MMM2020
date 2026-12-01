@@ -138,14 +138,20 @@ function toForm(p?: PartyRecord | null): FormState {
 const nul = (v: string) => (v.trim() ? v.trim() : null);
 
 export function PartyFormPage({ id }: { id?: string }) {
+  const existing = useParty(id);
+  const { t } = useTranslation();
+  if (id && existing === undefined) return <div className="skeleton" style={{ height: 320 }} aria-busy="true" />;
+  if (id && existing === null) return <p className="empty">{t("errors.notFound")}</p>;
+  // Rendered only once the record is loaded, so typing can never start from an empty form.
+  return <PartyForm key={id ?? "new"} id={id} existing={existing ?? undefined} />;
+}
+
+function PartyForm({ id, existing }: { id?: string; existing?: PartyRecord }) {
   const { t } = useTranslation();
   const [, navigate] = useLocation();
   const { sync, prefs } = useApp();
-  const existing = useParty(id);
   const parties = useParties();
-  const [f, setF] = useState<FormState | null>(id ? null : toForm());
-  if (id && existing && !f) setF(toForm(existing));
-  const form = f ?? toForm(existing);
+  const [form, setF] = useState<FormState>(() => toForm(existing));
   const set = <K extends keyof FormState>(k: K, v: FormState[K]) => setF({ ...form, [k]: v });
 
   // Duplicate check on names and phone numbers, against parties stored on this device.
@@ -189,7 +195,6 @@ export function PartyFormPage({ id }: { id?: string }) {
     navigate(`/parties/${newId}`);
   };
 
-  if (id && existing === null) return <p className="empty">{t("errors.notFound")}</p>;
   const isSales = form.types.some((x) => x === "prospect" || x === "customer");
   const isSupplier = form.types.includes("supplier");
 
