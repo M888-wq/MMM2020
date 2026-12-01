@@ -9,7 +9,9 @@ const ARABIC_DIACRITICS = /[ؐ-ًؚ-ٰٟۖ-ۭ]/g;
 const TATWEEL = /ـ/g;
 
 export function normalizeArabic(input: string): string {
+  // NFKC first: presentation form ligatures (for example U+FC3D) become the plain letters the rules below expect.
   return input
+    .normalize("NFKC")
     .replace(ARABIC_DIACRITICS, "")
     .replace(TATWEEL, "")
     .replace(/[آأإٱ]/g, "ا") // alef variants to bare alef
@@ -27,7 +29,8 @@ export function normalizeLatin(input: string): string {
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase()
     .replace(/['`’ʿʾ]/g, "") // apostrophes used for ain and hamza
-    .replace(/\b(al|el)[\s-]+/g, "al") // al-Sabbagh, el Sabbagh, alSabbagh
+    .replace(/[^\p{L}\p{N}\s]/gu, " ") // other punctuation separates words; must run before the "al" rule
+    .replace(/\b(al|el)\s+/g, "al") // al-Sabbagh, el Sabbagh, alSabbagh
     .replace(/gh\b/g, "g") // Sabbagh / Sabbag
     .replace(/kh/g, "k")
     .replace(/ou/g, "u")
@@ -37,11 +40,26 @@ export function normalizeLatin(input: string): string {
 }
 
 /** One key for searching: Arabic and Latin normalization plus whitespace and punctuation cleanup. */
-export function searchKey(input: string): string {
+function onePass(input: string): string {
   return normalizeLatin(normalizeArabic(input))
     .replace(/[^\p{L}\p{N}\s]/gu, " ")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+/**
+ * The rules feed each other (for example "khh" becomes "kh" after doubled letters collapse, then "k"),
+ * so apply them until nothing changes. Every rule shortens the text or is stable after one pass,
+ * so this ends quickly; the cap is only a safety net.
+ */
+export function searchKey(input: string): string {
+  let current = onePass(input);
+  for (let i = 0; i < 20; i++) {
+    const next = onePass(current);
+    if (next === current) return current;
+    current = next;
+  }
+  return current;
 }
 
 export function matches(haystack: string, query: string): boolean {

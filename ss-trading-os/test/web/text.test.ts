@@ -35,7 +35,14 @@ describe("phones", () => {
 });
 
 describe("properties", () => {
+  it("regression: counterexamples found by property tests stay fixed", () => {
+    // "AL:0" punctuation before the al rule; U+FC3D Arabic ligature; chained rules khh, oou, ghh.
+    for (const s of ["AL:0", "\uFC3D", "KhH", "oou", "ghH"]) expect(searchKey(searchKey(s)), s).toBe(searchKey(s));
+  });
   it("searchKey is idempotent", () => {
+    fc.assert(fc.property(fc.string(), (s) => searchKey(searchKey(s)) === searchKey(s)), { seed: 1079217888, path: "11:2:0:4:17:18:16:18:19:18:19:19:19", endOnFailure: true });
+  });
+  it("searchKey is idempotent for random input", () => {
     fc.assert(fc.property(fc.string(), (s) => searchKey(searchKey(s)) === searchKey(s)));
   });
   it("every string matches itself and the empty query", () => {
