@@ -198,6 +198,8 @@ export function resolveSession(db: DB, token: string | undefined): (SessionRow &
   if (!s || s.revoked_at || s.expires_at <= t) return undefined;
   const user = getUserById(db, s.user_id);
   if (!user || user.status !== "active") return undefined;
+  // A fully signed in session without a device cannot be listed or revoked, so it is never valid.
+  if (s.state === "full" && !s.device_id) return undefined;
   if (s.device_id) {
     const dev = db.prepare("SELECT revoked_at FROM devices WHERE id = ?").get(s.device_id) as { revoked_at: string | null } | undefined;
     if (!dev || dev.revoked_at) return undefined;
@@ -220,14 +222,47 @@ export function revokeSession(db: DB, sessionId: string, by: string | null, ctx:
   })();
 }
 
-function upgradeSession(db: DB, sessionId: string, deviceId: string | null): void {
+/** Upgrades to a full session bound to a device, with a NEW token (no session fixation across the 2FA step). */
+function upgradeSession(db: DB, sessionId: string, deviceId: string): string {
   const t = nowIso();
-  db.prepare("UPDATE sessions SET state = 'full', device_id = COALESCE(?, device_id), last_seen_at = ?, expires_at = ? WHERE id = ?").run(
+  const token = randomToken();
+  db.prepare("UPDATE sessions SET state = 'full', token_hash = ?, device_id = ?, last_seen_at = ?, expires_at = ? WHERE id = ?").run(
+    sha256(token),
     deviceId,
     t,
     addMs(t, SESSION_IDLE_MS),
     sessionId,
   );
+  return token;
+}
+
+/** Revokes every session of a user (Owner action, and after a lockout during 2FA). */
+export function revokeAllSessions(db: DB, userId: string, by: string | null, ctx: Ctx = {}): number {
+  return db.transaction(() => {
+    const r = db.prepare("UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL").run(nowIso(), userId);
+    writeAudit(db, { userId: by, action: "session.revoke_all", entity: "users", entityId: userId, after: { count: r.changes }, ...ctxAudit(ctx) });
+    return r.changes;
+  })();
+}
+
+/**
+ * Counts a failed password or 2FA attempt atomically and locks the account at the limit.
+ * One SQL statement, so parallel attempts cannot overwrite each other's count.
+ */
+function recordFailure(db: DB, userId: string): { failed: number; lockedUntil: string | null } {
+  const lockUntil = addMs(nowIso(), LOCKOUT_MS);
+  return db
+    .prepare(
+      `UPDATE users SET failed_logins = failed_logins + 1,
+         locked_until = CASE WHEN failed_logins + 1 >= ? THEN ? ELSE locked_until END
+       WHERE id = ? RETURNING failed_logins AS failed, locked_until AS lockedUntil`,
+    )
+    .get(LOCKOUT_AFTER, lockUntil, userId) as { failed: number; lockedUntil: string | null };
+}
+
+function isLocked(db: DB, userId: string): boolean {
+  const r = db.prepare("SELECT locked_until FROM users WHERE id = ?").get(userId) as { locked_until: string | null } | undefined;
+  return Boolean(r?.locked_until && r.locked_until > nowIso());
 }
 
 // ---------- login ----------
@@ -242,23 +277,24 @@ export async function login(
   const user = getUserByUsername(db, input.username.trim());
   if (!user || !user.password_hash || user.status !== "active") {
     await verifyPassword(await DUMMY_HASH_PROMISE, input.password).catch(() => false);
-    writeAudit(db, { action: "login.fail", entity: "users", after: { username: input.username }, ...ctxAudit(ctx) });
+    // Only a well formed username is logged: a password typed into the username field must never be stored.
+    const shown = USERNAME_RE.test(input.username.trim()) ? input.username.trim() : "[not a valid username]";
+    writeAudit(db, { action: "login.fail", entity: "users", after: { username: shown }, ...ctxAudit(ctx) });
     throw new AuthError("bad_credentials", "Wrong username or password.", 401);
   }
-  const t = nowIso();
-  if (user.locked_until && user.locked_until > t) {
+  if (isLocked(db, user.id)) {
     writeAudit(db, { userId: user.id, action: "login.locked", entity: "users", entityId: user.id, ...ctxAudit(ctx) });
     throw new AuthError("locked", "Too many failed attempts. Try again in 15 minutes.", 423);
   }
   const ok = await verifyPassword(user.password_hash, input.password);
   if (!ok) {
-    const failed = user.failed_logins + 1;
-    const lockedUntil = failed >= LOCKOUT_AFTER ? addMs(t, LOCKOUT_MS) : null;
-    db.prepare("UPDATE users SET failed_logins = ?, locked_until = ? WHERE id = ?").run(lockedUntil ? 0 : failed, lockedUntil, user.id);
-    writeAudit(db, { userId: user.id, action: "login.fail", entity: "users", entityId: user.id, after: { failed }, ...ctxAudit(ctx) });
+    const r = recordFailure(db, user.id);
+    writeAudit(db, { userId: user.id, action: "login.fail", entity: "users", entityId: user.id, after: { failed: r.failed }, ...ctxAudit(ctx) });
     throw new AuthError("bad_credentials", "Wrong username or password.", 401);
   }
-  db.prepare("UPDATE users SET failed_logins = 0, locked_until = NULL WHERE id = ?").run(user.id);
+  // Re-check after the slow hash: a lock set by a parallel attempt still applies.
+  if (isLocked(db, user.id)) throw new AuthError("locked", "Too many failed attempts. Try again in 15 minutes.", 423);
+  // Failure count is reset only after the second factor succeeds, so a known password does not reset 2FA guessing.
   const state: SessionState = user.totp_enabled_at ? "pending_2fa" : "pending_2fa_setup";
   const sessionToken = createSession(db, { userId: user.id, state }, ctx);
   writeAudit(db, { userId: user.id, action: "login.password_ok", entity: "users", entityId: user.id, after: { next: state }, ...ctxAudit(ctx) });
@@ -323,24 +359,27 @@ export async function confirmTotpSetup(
   dev: DeviceInput,
   fieldKey: Buffer,
   ctx: Ctx = {},
-): Promise<{ recoveryCodes: string[] }> {
+): Promise<{ recoveryCodes: string[]; sessionToken: string }> {
   if (session.state !== "pending_2fa_setup") throw new AuthError("wrong_state", "Two factor setup is not pending.", 409);
+  if (!dev.deviceId) throw new AuthError("device_required", "This device did not identify itself. Reload the app and try again.", 400);
   if (!(await checkTotp(session.user, code, fieldKey))) throw new AuthError("bad_code", "That code is not correct. Check the time on your phone and try again.", 401);
   const codes = Array.from({ length: RECOVERY_CODE_COUNT }, () => {
     const raw = randomToken(8).replace(/[^A-Za-z0-9]/g, "").slice(0, 10).toUpperCase();
     return `${raw.slice(0, 5)}-${raw.slice(5, 10)}`;
   });
+  let sessionToken = "";
   db.transaction(() => {
     const t = nowIso();
     db.prepare("UPDATE users SET totp_enabled_at = ?, updated_at = ?, updated_by = ? WHERE id = ?").run(t, t, session.user.id, session.user.id);
     db.prepare("DELETE FROM recovery_codes WHERE user_id = ?").run(session.user.id);
+    db.prepare("UPDATE users SET failed_logins = 0, locked_until = NULL WHERE id = ?").run(session.user.id);
     const ins = db.prepare("INSERT INTO recovery_codes (id, user_id, code_hash, created_at) VALUES (?,?,?,?)");
     for (const c of codes) ins.run(newId(), session.user.id, sha256(c), t);
-    const deviceId = attachDevice(db, session.user.id, dev, ctx);
-    upgradeSession(db, session.id, deviceId);
+    const deviceId = attachDevice(db, session.user.id, dev, ctx)!;
+    sessionToken = upgradeSession(db, session.id, deviceId);
     writeAudit(db, { userId: session.user.id, deviceId, action: "totp.enable", entity: "users", entityId: session.user.id, ...ctxAudit(ctx) });
   })();
-  return { recoveryCodes: codes };
+  return { recoveryCodes: codes, sessionToken };
 }
 
 export async function verifySecondFactor(
@@ -350,8 +389,13 @@ export async function verifySecondFactor(
   dev: DeviceInput,
   fieldKey: Buffer,
   ctx: Ctx = {},
-): Promise<void> {
+): Promise<{ sessionToken: string }> {
   if (session.state !== "pending_2fa") throw new AuthError("wrong_state", "No sign in is waiting for a code.", 409);
+  if (!dev.deviceId) throw new AuthError("device_required", "This device did not identify itself. Reload the app and try again.", 400);
+  if (isLocked(db, session.user.id)) {
+    revokeSession(db, session.id, session.user.id, ctx);
+    throw new AuthError("locked", "Too many failed attempts. Try again in 15 minutes.", 423);
+  }
   let method = "totp";
   let ok = false;
   if (input.code) ok = await checkTotp(session.user, input.code, fieldKey);
@@ -368,14 +412,23 @@ export async function verifySecondFactor(
     }
   }
   if (!ok) {
-    writeAudit(db, { userId: session.user.id, action: "login.2fa_fail", entity: "users", entityId: session.user.id, after: { method }, ...ctxAudit(ctx) });
+    // 2FA failures count toward the same lockout as wrong passwords, so codes cannot be guessed at length.
+    const r = recordFailure(db, session.user.id);
+    writeAudit(db, { userId: session.user.id, action: "login.2fa_fail", entity: "users", entityId: session.user.id, after: { method, failed: r.failed }, ...ctxAudit(ctx) });
+    if (r.lockedUntil && r.lockedUntil > nowIso()) {
+      revokeSession(db, session.id, session.user.id, ctx);
+      throw new AuthError("locked", "Too many failed attempts. Try again in 15 minutes.", 423);
+    }
     throw new AuthError("bad_code", "That code is not correct.", 401);
   }
+  let sessionToken = "";
   db.transaction(() => {
-    const deviceId = attachDevice(db, session.user.id, dev, ctx);
-    upgradeSession(db, session.id, deviceId);
+    const deviceId = attachDevice(db, session.user.id, dev, ctx)!;
+    db.prepare("UPDATE users SET failed_logins = 0, locked_until = NULL WHERE id = ?").run(session.user.id);
+    sessionToken = upgradeSession(db, session.id, deviceId);
     writeAudit(db, { userId: session.user.id, deviceId, action: "login.success", entity: "users", entityId: session.user.id, after: { method }, ...ctxAudit(ctx) });
   })();
+  return { sessionToken };
 }
 
 export function remainingRecoveryCodes(db: DB, userId: string): number {

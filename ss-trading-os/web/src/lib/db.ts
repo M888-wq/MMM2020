@@ -44,13 +44,16 @@ export class LocalDB extends Dexie {
     await this.meta.put({ key, value });
   }
 
-  /** Wipes business data (used when another user signs in on this device). Device id is kept. */
-  async clearBusinessData(): Promise<void> {
+  /**
+   * Wipes all business data and the device id, and marks the device as signed out so cached data can never
+   * be shown offline again. Used on sign out, on a 401 (revoked or expired), and when another user signs in.
+   * A new device id is created on the next start, so the next person can sign in on this device.
+   */
+  async clearBusinessData(opts: { pendingLogout?: boolean } = {}): Promise<void> {
     await this.transaction("rw", this.tasks, this.outbox, this.failedOps, this.meta, async () => {
-      await Promise.all([this.tasks.clear(), this.outbox.clear(), this.failedOps.clear()]);
-      const keep = await this.meta.get("deviceId");
-      await this.meta.clear();
-      if (keep) await this.meta.put(keep);
+      await Promise.all([this.tasks.clear(), this.outbox.clear(), this.failedOps.clear(), this.meta.clear()]);
+      await this.meta.put({ key: "signedOut", value: true });
+      if (opts.pendingLogout) await this.meta.put({ key: "pendingLogout", value: true });
     });
   }
 }

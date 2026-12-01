@@ -19,7 +19,8 @@ type Listener = (s: SyncStatus) => void;
  * push(): sends outbox ops; idempotency keys make retries safe. pull(): fetches server changes after a cursor.
  */
 export class SyncEngine {
-  private status: SyncStatus = { state: "synced", pending: 0, failed: 0, lastSyncAt: null, message: null };
+  // Starts as "syncing": nothing has been confirmed with the server yet.
+  private status: SyncStatus = { state: "syncing", pending: 0, failed: 0, lastSyncAt: null, message: null };
   private listeners = new Set<Listener>();
   private running: Promise<void> | null = null;
 

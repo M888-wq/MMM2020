@@ -13,6 +13,8 @@ const BASE = `http://localhost:${PORT}`;
 let server: ChildProcess;
 let dataDir: string;
 let inviteUrl: string;
+let totpSecret = "";
+let recoveryCodes: string[] = [];
 const env = () => ({
   ...process.env,
   SSTOS_DATA_DIR: dataDir,
@@ -65,9 +67,11 @@ test("onboarding, Arabic RTL, offline tasks that sync exactly once", async ({ pa
 
   // 2FA setup with a real TOTP code.
   const secret = (await page.getByTestId("totp-secret").textContent())!.trim();
+  totpSecret = secret;
   await page.getByLabel("الرمز المؤلف من ٦ أرقام").fill(await generate({ secret }));
   await page.getByRole("button", { name: "تأكيد" }).click();
   await expect(page.getByTestId("recovery-codes").locator("li")).toHaveCount(10);
+  recoveryCodes = (await page.getByTestId("recovery-codes").locator("li").allTextContents()).map((s) => s.trim());
   await page.getByRole("button", { name: "حفظت الرموز" }).click();
 
   // Command Center in Arabic.
@@ -134,4 +138,74 @@ test("signed out users are sent to sign in, and sign in needs the second factor"
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/2fa\/verify$/);
   await axe(page);
+});
+
+async function signInWithRecovery(page: Page, code: string) {
+  await page.goto(`${BASE}/login`);
+  await page.getByRole("button", { name: "English" }).click();
+  await page.getByLabel("Username").fill("marc");
+  await page.getByLabel("Password").fill("correct horse battery staple");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Use a recovery code instead" }).click();
+  await page.getByLabel("Recovery code").fill(code);
+  await page.getByRole("button", { name: "Confirm" }).click();
+  await expect(page.getByRole("heading", { name: /Hello/ })).toBeVisible();
+}
+
+const localTaskCount = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        const req = indexedDB.open("sstos");
+        req.onsuccess = () => {
+          const tx = req.result.transaction("tasks", "readonly");
+          const c = tx.objectStore("tasks").count();
+          c.onsuccess = () => resolve(c.result);
+        };
+      }),
+  );
+
+test("a phone signed out remotely loses its cached data, even offline", async ({ browser }) => {
+  expect(totpSecret).not.toBe("");
+  const phone = await browser.newContext();
+  const p = await phone.newPage();
+  await signInWithRecovery(p, recoveryCodes[1]!);
+  await expect.poll(() => localTaskCount(p)).toBeGreaterThan(0);
+
+  // The owner signs that phone out from another device.
+  const laptop = await browser.newContext();
+  const l = await laptop.newPage();
+  await signInWithRecovery(l, recoveryCodes[2]!);
+  const devices = (await (await l.request.get(`${BASE}/api/me/devices`)).json()) as { devices: { id: string; revoked_at: string | null }[]; currentDeviceId: string };
+  for (const d of devices.devices.filter((x) => x.id !== devices.currentDeviceId && !x.revoked_at)) {
+    expect((await l.request.post(`${BASE}/api/devices/${d.id}/revoke`, { headers: { "x-sstos": "1" }, data: {} })).ok()).toBe(true);
+  }
+
+  // Next time the phone reaches the server it is wiped; going offline afterwards shows nothing.
+  await p.reload();
+  await expect(p).toHaveURL(/\/login$/);
+  expect(await localTaskCount(p)).toBe(0);
+  await phone.setOffline(true);
+  await p.reload();
+  await expect(p).toHaveURL(/\/login$/);
+  await phone.close();
+  await laptop.close();
+});
+
+test("signing out offline ends the server session at the next connection, and another person can then sign in", async ({ browser }) => {
+  const ctx = await browser.newContext();
+  const p = await ctx.newPage();
+  await signInWithRecovery(p, recoveryCodes[3]!);
+  await ctx.setOffline(true);
+  await p.goto(`${BASE}/settings`).catch(() => undefined);
+  await p.getByRole("button", { name: "Sign out" }).first().click();
+  await expect(p).toHaveURL(/\/login$/);
+  // The HttpOnly cookie could not be cleared while offline: the session must still end once back online.
+  await ctx.setOffline(false);
+  await p.reload();
+  await expect(p).toHaveURL(/\/login$/);
+  await expect.poll(async () => (await p.request.get(`${BASE}/api/auth/me`)).status()).toBe(401);
+  // Same phone, next sign in works (new device id, not refused as a revoked device).
+  await signInWithRecovery(p, recoveryCodes[4]!);
+  await ctx.close();
 });

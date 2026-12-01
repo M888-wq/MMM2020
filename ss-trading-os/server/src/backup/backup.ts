@@ -44,10 +44,16 @@ function finishRun(db: DB, id: string, r: { ok: boolean; path?: string; bytes?: 
   );
 }
 
-function prune(dir: string, keep: number): void {
+/** Deletes only our own old backups (names matching `pattern`), never anything else in the folder. */
+function prune(dir: string, keep: number, pattern: RegExp, folders: boolean): void {
   if (!existsSync(dir)) return;
-  const entries = readdirSync(dir).sort();
-  for (const e of entries.slice(0, Math.max(0, entries.length - keep))) rmSync(join(dir, e), { recursive: true, force: true });
+  const entries = readdirSync(dir).filter((e) => pattern.test(e)).sort();
+  for (const e of entries.slice(0, Math.max(0, entries.length - keep))) rmSync(join(dir, e), { recursive: folders, force: true });
+}
+
+const STAMP_RE = "\\d{8}T\\d{6}Z";
+function archiveName(instance: string): RegExp {
+  return new RegExp(`^sstos-${instance.replace(/[^a-z0-9_-]/gi, "")}-${STAMP_RE}\\.tar\\.gz\\.age$`);
 }
 
 /** Consistent copy of the live database (SQLite online backup) plus the documents folder. */
@@ -68,7 +74,7 @@ export async function snapshot(db: DB, cfg: BackupConfig, kind: "snapshot" | "pr
   try {
     const bytes = await copyInto(db, cfg, target);
     finishRun(db, runId, { ok: true, path: target, bytes });
-    prune(join(cfg.backupsDir, folder), kind === "snapshot" ? SNAPSHOT_KEEP : PRE_MIGRATION_KEEP);
+    prune(join(cfg.backupsDir, folder), kind === "snapshot" ? SNAPSHOT_KEEP : PRE_MIGRATION_KEEP, new RegExp(`^${STAMP_RE}$`), true);
     return target;
   } catch (e) {
     finishRun(db, runId, { ok: false, error: String(e) });
@@ -106,7 +112,7 @@ export async function archive(db: DB, cfg: BackupConfig): Promise<{ ok: string[]
         const out = join(dir, name);
         writeFileSync(out, cipher, { mode: 0o600 });
         finishRun(db, runId, { ok: true, path: out, bytes: cipher.length });
-        prune(dir, ARCHIVE_KEEP);
+        prune(dir, ARCHIVE_KEEP, archiveName(cfg.instance), false);
         ok.push(out);
       } catch (e) {
         finishRun(db, runId, { ok: false, error: e instanceof Error ? e.message : String(e) });
@@ -120,7 +126,17 @@ export async function archive(db: DB, cfg: BackupConfig): Promise<{ ok: string[]
 }
 
 /** Decrypts an archive with one partner's identity and unpacks it into an empty folder, then checks integrity. */
-export async function restoreArchive(file: string, identity: string, targetDir: string): Promise<{ dbPath: string; tables: Record<string, number> }> {
+export interface RestoreResult {
+  dbPath: string;
+  tables: Record<string, number>;
+  manifest: { app?: string; instance?: string; createdAt?: string };
+}
+
+/**
+ * age gives confidentiality, not proof of who made the file: anyone with the public keys can create an archive.
+ * So the manifest is checked and shown, and the operator must confirm the creation time (RUNBOOK_RESTORE.md).
+ */
+export async function restoreArchive(file: string, identity: string, targetDir: string, expectInstance?: string): Promise<RestoreResult> {
   if (existsSync(targetDir) && readdirSync(targetDir).length > 0) throw new Error(`Restore target must be empty: ${targetDir}`);
   mkdirSync(targetDir, { recursive: true, mode: 0o700 });
   const dec = new Decrypter();
@@ -133,6 +149,14 @@ export async function restoreArchive(file: string, identity: string, targetDir: 
   } finally {
     rmSync(tarFile, { force: true });
   }
+  const manifestPath = join(targetDir, "manifest.json");
+  if (!existsSync(manifestPath)) throw new Error("Archive has no manifest.json. It was not made by SS Trading OS. Do not use it.");
+  const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as RestoreResult["manifest"];
+  if (manifest.app !== "ss-trading-os") throw new Error("Archive manifest is not from SS Trading OS. Do not use it.");
+  if (expectInstance && manifest.instance !== expectInstance)
+    throw new Error(`Archive is from instance "${manifest.instance}", expected "${expectInstance}".`);
+  if (manifest.createdAt && Date.parse(manifest.createdAt) > Date.now() + 5 * 60_000)
+    throw new Error(`Archive claims a creation time in the future (${manifest.createdAt}). Treat it as tampered.`);
   const dbPath = join(targetDir, "sstos.sqlite");
   const db = openDatabase(dbPath); // runs integrity_check, throws if damaged
   const tables: Record<string, number> = {};
@@ -140,7 +164,7 @@ export async function restoreArchive(file: string, identity: string, targetDir: 
     tables[name] = (db.prepare(`SELECT COUNT(*) AS n FROM "${name}"`).get() as { n: number }).n;
   }
   db.close();
-  return { dbPath, tables };
+  return { dbPath, tables, manifest };
 }
 
 export interface BackupStatus {

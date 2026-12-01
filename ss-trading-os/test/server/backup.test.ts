@@ -86,6 +86,37 @@ describe("backups", () => {
     expect(backupStatus(env.db, cfg).alerts.map((a) => a.code)).toEqual(expect.arrayContaining(["archive_not_configured", "snapshot_missing"]));
   });
 
+  it("pruning deletes only our own old archives, never other files in the folder (finding 7)", async () => {
+    const env = testDb();
+    cleanups.push(env.cleanup);
+    const drive = tempDir();
+    cleanups.push(drive.cleanup);
+    for (let i = 0; i < 35; i++) writeFileSync(join(drive.dir, `sstos-test-202601${String(i % 28 + 1).padStart(2, "0")}T0000${String(i).padStart(2, "0")}Z.tar.gz.age`), "old");
+    mkdirSync(join(drive.dir, "Family photos"));
+    writeFileSync(join(drive.dir, "Family photos", "a.jpg"), "x");
+    writeFileSync(join(drive.dir, "sstos-live-20260101T000000Z.tar.gz.age"), "other instance");
+    const keys = await partnerKeys();
+    await archive(env.db, testCfg(env.dir, { backupRecipients: keys.recipients, backupDirs: [drive.dir] }));
+    const left = readdirSync(drive.dir);
+    expect(left).toContain("Family photos");
+    expect(left).toContain("sstos-live-20260101T000000Z.tar.gz.age");
+    expect(left.filter((f) => f.startsWith("sstos-test-")).length).toBe(30);
+  });
+
+  it("restore refuses an archive from another instance (finding 6, partial)", async () => {
+    const env = testDb();
+    cleanups.push(env.cleanup);
+    const drive = tempDir();
+    cleanups.push(drive.cleanup);
+    const keys = await partnerKeys();
+    const r = await archive(env.db, testCfg(env.dir, { backupRecipients: keys.recipients, backupDirs: [drive.dir] }));
+    const target = tempDir();
+    cleanups.push(target.cleanup);
+    await expect(restoreArchive(r.ok[0]!, keys.marc, join(target.dir, "x"), "live")).rejects.toThrow(/instance/);
+    const ok = await restoreArchive(r.ok[0]!, keys.marc, join(target.dir, "y"), "test");
+    expect(ok.manifest.instance).toBe("test");
+  });
+
   it("restore refuses a non empty target folder", async () => {
     const t = tempDir();
     cleanups.push(t.cleanup);

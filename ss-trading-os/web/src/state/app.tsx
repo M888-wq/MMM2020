@@ -87,7 +87,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const adopt = useCallback(async (next: Me) => {
     const prevUser = await localDb.getMeta<string>("userId");
-    if (prevUser && prevUser !== next.id) await localDb.clearBusinessData(); // another person on this device
+    if (prevUser && prevUser !== next.id) {
+      // Another person signed in on this device: drop the previous person's data, but keep this signed in
+      // session's device id and do not mark the device as signed out.
+      const deviceId = await localDb.getMeta<string>("deviceId");
+      await localDb.clearBusinessData();
+      await localDb.meta.delete("signedOut");
+      if (deviceId) await localDb.setMeta("deviceId", deviceId);
+    }
     await localDb.setMeta("userId", next.id);
     await localDb.setMeta("me", next);
     meRef.current = next;
@@ -101,24 +108,47 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const refresh = useCallback(async () => {
+  const ensureDevice = useCallback(async () => {
     let deviceId = await localDb.getMeta<string>("deviceId");
     if (!deviceId) {
       deviceId = uuidv7();
       await localDb.setMeta("deviceId", deviceId);
     }
     setDevice({ id: deviceId, label: deviceLabel() });
+  }, []);
+
+  const forgetDevice = useCallback(
+    async (pendingLogout = false) => {
+      await localDb.clearBusinessData({ pendingLogout });
+      meRef.current = null;
+      setMe(null);
+      await ensureDevice();
+      await sync.refreshCounts();
+    },
+    [ensureDevice, sync],
+  );
+
+  const refresh = useCallback(async () => {
+    await ensureDevice();
+    const signedOut = Boolean(await localDb.getMeta<boolean>("signedOut"));
     try {
       const r = await api<{ state: AuthStatus; user: Me; instance: string }>("/api/auth/me");
       setOffline(false);
       setInstance(r.instance);
+      if (signedOut && r.state !== "signed_out") {
+        // This device was signed out (maybe while offline). Finish the server side sign out; never adopt the old user.
+        await api("/api/auth/logout", { method: "POST", body: {} }).catch(() => undefined);
+        await localDb.meta.delete("pendingLogout");
+        setStatus("signed_out");
+        return;
+      }
       if (r.state === "full") await adopt(r.user);
       setStatus(r.state);
       if (r.state === "full") void sync.sync();
     } catch (e) {
       if (e instanceof OfflineError) {
         setOffline(true);
-        const cached = await localDb.getMeta<Me>("me");
+        const cached = signedOut ? undefined : await localDb.getMeta<Me>("me");
         if (cached) {
           meRef.current = cached;
           setMe(cached);
@@ -130,13 +160,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
         }
         setStatus("signed_out");
       } else if (e instanceof ApiError && e.status === 401) {
+        // Expired, signed out elsewhere, or this device was revoked: remove everything cached on this device.
+        if (!signedOut) await forgetDevice();
         setStatus("signed_out");
       } else throw e;
     }
-  }, [adopt, sync]);
+  }, [adopt, sync, ensureDevice, forgetDevice]);
 
   const setAuth = useCallback(
     async (s: AuthStatus, user?: Me | null) => {
+      // Called only after an explicit sign in step by the person holding the device.
+      await localDb.meta.bulkDelete(["signedOut", "pendingLogout"]);
       if (user && s === "full") await adopt(user);
       setStatus(s);
       if (s === "full") void refresh();
@@ -166,16 +200,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   const signOut = useCallback(async () => {
+    let serverDone = true;
     try {
       await api("/api/auth/logout", { method: "POST", body: {} });
-    } catch {
-      /* offline sign out still clears local data */
+    } catch (e) {
+      // Offline: the server session ends at the next connection (refresh sees pendingLogout / signedOut).
+      if (!(e instanceof ApiError && e.status === 401)) serverDone = false;
     }
-    await localDb.clearBusinessData();
-    meRef.current = null;
-    setMe(null);
+    await forgetDevice(!serverDone);
     setStatus("signed_out");
-  }, []);
+  }, [forgetDevice]);
 
   // Sync when the connection returns, when the app comes back to the foreground, and every 2 minutes.
   useEffect(() => {

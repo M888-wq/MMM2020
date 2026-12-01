@@ -1,5 +1,6 @@
 import { Hono, type Context, type MiddlewareHandler } from "hono";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
+import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import QRCode from "qrcode";
 import { statfsSync } from "node:fs";
@@ -17,6 +18,7 @@ import {
   publicUser,
   remainingRecoveryCodes,
   resolveSession,
+  revokeAllSessions,
   revokeDevice,
   revokeSession,
   verifySecondFactor,
@@ -83,6 +85,8 @@ export function createApp(deps: AppDeps) {
   const routes: RouteDef[] = [];
   const authLimiter = rateLimiter(30, 60_000);
   const secureCookie = Boolean(cfg.tls);
+  // __Host- prefix (browser enforced: Secure, no Domain, Path=/) whenever HTTPS is on.
+  const cookieName = secureCookie ? `__Host-${SESSION_COOKIE}` : SESSION_COOKIE;
 
   app.use("*", async (c, next) => {
     c.set("requestId", newId());
@@ -101,11 +105,16 @@ export function createApp(deps: AppDeps) {
     if (secureCookie) c.header("Strict-Transport-Security", "max-age=31536000");
   });
 
+  app.use(
+    "/api/*",
+    bodyLimit({ maxSize: 256 * 1024, onError: (c) => c.json({ error: "too_large", message: "Request is too large." }, 413) }),
+  );
+
   app.use("/api/*", async (c, next) => {
     if (c.req.method !== "GET" && c.req.header(CSRF_HEADER) !== "1") {
       return c.json({ error: "csrf", message: "Missing request header." }, 403);
     }
-    c.set("session", resolveSession(db, getCookie(c, SESSION_COOKIE)));
+    c.set("session", resolveSession(db, getCookie(c, cookieName)));
     await next();
   });
 
@@ -145,7 +154,7 @@ export function createApp(deps: AppDeps) {
   const session = (c: Context<Env>) => c.get("session")!;
   const body = async <T extends z.ZodType>(c: Context<Env>, schema: T): Promise<z.infer<T>> => schema.parse(await c.req.json().catch(() => ({})));
   const setSession = (c: Context<Env>, token: string) =>
-    setCookie(c, SESSION_COOKIE, token, { httpOnly: true, secure: secureCookie, sameSite: "Strict", path: "/", maxAge: 30 * 24 * 3600 });
+    setCookie(c, cookieName, token, { httpOnly: true, secure: secureCookie, sameSite: "Strict", path: "/", maxAge: 30 * 24 * 3600 });
   const device = (c: Context<Env>) => {
     const id = c.req.header("x-device-id") ?? null;
     return { deviceId: id && isUuid(id) ? id : null, deviceLabel: c.req.header("x-device-label") ?? null };
@@ -194,20 +203,22 @@ export function createApp(deps: AppDeps) {
     authLimiter(`totp:${session(c).user.id}`);
     const b = await body(c, z.object({ code: z.string().regex(/^\d{6}$/) }));
     const r = await confirmTotpSetup(db, session(c), b.code, device(c), cfg.fieldKey, ctx(c));
+    setSession(c, r.sessionToken);
     return c.json({ recoveryCodes: r.recoveryCodes });
   });
 
   def("POST", "/api/auth/totp/verify", { kind: "pending" }, async (c) => {
     authLimiter(`totp:${session(c).user.id}`);
     const b = await body(c, z.object({ code: z.string().regex(/^\d{6}$/).optional(), recoveryCode: z.string().max(20).optional() }));
-    await verifySecondFactor(db, session(c), b, device(c), cfg.fieldKey, ctx(c));
+    const r = await verifySecondFactor(db, session(c), b, device(c), cfg.fieldKey, ctx(c));
+    setSession(c, r.sessionToken);
     return c.json({ state: "full" });
   });
 
   def("POST", "/api/auth/logout", { kind: "pending" }, (c) => {
     const s = session(c);
     revokeSession(db, s.id, s.user.id, ctx(c));
-    deleteCookie(c, SESSION_COOKIE, { path: "/" });
+    deleteCookie(c, cookieName, { path: "/", secure: secureCookie });
     return c.json({ ok: true });
   });
 
@@ -248,6 +259,11 @@ export function createApp(deps: AppDeps) {
     return c.json({ users });
   });
 
+  def("POST", "/api/users/:id/sessions/revoke", { kind: "perm", resource: "users", action: "update" }, (c) => {
+    const n = revokeAllSessions(db, c.req.param("id") ?? "", session(c).user.id, ctx(c));
+    return c.json({ revoked: n });
+  });
+
   def("POST", "/api/invites", { kind: "perm", resource: "invites", action: "create" }, async (c) => {
     const b = await body(c, z.object({ role: z.enum(ROLES), displayName: z.string().trim().min(1).max(80) }));
     const r = createInvite(db, { role: b.role, displayName: b.displayName, createdBy: session(c).user.id }, ctx(c));
@@ -278,6 +294,14 @@ export function createApp(deps: AppDeps) {
     const alerts: { code: string; message: string; severity: "warn" | "danger"; params?: Record<string, string> }[] = [];
     if (can(s.user.role, "backups", "read")) {
       for (const a of backupStatus(db, cfg).alerts) alerts.push({ ...a, severity: a.code.endsWith("failed") ? "danger" : "warn" });
+    }
+    if (can(s.user.role, "audit", "read")) {
+      const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+      const rows = db
+        .prepare("SELECT u.username AS username, COUNT(*) AS n FROM audit_log a JOIN users u ON u.id = a.user_id WHERE a.action = 'login.2fa_fail' AND a.at > ? GROUP BY u.username HAVING n >= 3")
+        .all(since) as { username: string; n: number }[];
+      for (const r of rows)
+        alerts.push({ code: "twofa_failures", message: `${r.n} wrong 2FA codes for ${r.username} in the last 24 hours.`, severity: "danger", params: { username: r.username, count: String(r.n) } });
     }
     if (remainingRecoveryCodes(db, s.user.id) < 3) alerts.push({ code: "recovery_codes_low", message: "Fewer than 3 recovery codes left.", severity: "warn" });
     return c.json({ alerts });
