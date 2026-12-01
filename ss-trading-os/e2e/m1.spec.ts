@@ -57,6 +57,7 @@ function fixtureList() {
 
 test("M1 acceptance: seed suppliers screened, offline garage visit in under 30 seconds, synced once", async ({ page, context }) => {
   // Onboard in English for stable selectors; Arabic is checked further down.
+  console.log(`[m1 step] onboarding at ${new Date().toISOString()}`);
   await page.goto(inviteUrl);
   await page.getByRole("button", { name: "English" }).click();
   await page.getByLabel("Username").fill("marc");
@@ -69,6 +70,7 @@ test("M1 acceptance: seed suppliers screened, offline garage visit in under 30 s
   await expect(page.getByRole("heading", { name: /Hello/ })).toBeVisible();
 
   // Supplier pipeline: all 8 seed suppliers in "Contacted".
+  console.log(`[m1 step] supplier pipeline at ${new Date().toISOString()}`);
   await page.goto(`${BASE}/pipeline/suppliers`);
   const contacted = page.locator('[data-stage="contacted"] .board-card');
   await expect(contacted).toHaveCount(8);
@@ -76,6 +78,7 @@ test("M1 acceptance: seed suppliers screened, offline garage visit in under 30 s
   await axe(page);
 
   // Import a list (file upload path) and screen everyone.
+  console.log(`[m1 step] list upload and screen all at ${new Date().toISOString()}`);
   const list = fixtureList();
   const up = await page.request.post(`${BASE}/api/compliance/sdn/upload`, {
     headers: { "x-sstos": "1" },
@@ -90,6 +93,7 @@ test("M1 acceptance: seed suppliers screened, offline garage visit in under 30 s
   await expect(page.locator('[data-stage="contacted"] [data-testid="screening-badge"][data-status="clear"]')).toHaveCount(8);
 
   // Offline: log a visit to a new garage from the Visits screen. Timed from opening the screen to saved.
+  console.log(`[m1 step] offline visit at ${new Date().toISOString()}`);
   await context.setOffline(true);
   await page.getByRole("navigation", { name: "Main menu" }).last().getByRole("link", { name: "Visits" }).click();
   const started = Date.now();
@@ -106,6 +110,7 @@ test("M1 acceptance: seed suppliers screened, offline garage visit in under 30 s
   expect(Number(await page.getByTestId("sync-indicator").getAttribute("data-pending"))).toBe(4); // party, interaction, visit, task
 
   // Back online: syncs once.
+  console.log(`[m1 step] sync back online at ${new Date().toISOString()}`);
   await context.setOffline(false);
   await page.getByTestId("sync-indicator").click();
   await expect(page.getByTestId("sync-indicator")).toHaveAttribute("data-state", "synced", { timeout: 15_000 });
@@ -122,6 +127,7 @@ test("M1 acceptance: seed suppliers screened, offline garage visit in under 30 s
   console.log(`Offline garage visit logged in ${seconds.toFixed(1)} s (automated; a person typing takes longer)`);
 
   // Party page: timeline, WhatsApp link with the international number, red flag notice.
+  console.log(`[m1 step] party page at ${new Date().toISOString()}`);
   await page.goto(`${BASE}/parties`);
   await page.getByRole("link", { name: /Garage Al Amal/ }).click();
   await expect(page.getByTestId("timeline")).toContainText("Owner uses 10W-40");
@@ -136,6 +142,7 @@ test("M1 acceptance: seed suppliers screened, offline garage visit in under 30 s
   await axe(page);
 
   // A possible match goes to a person: add a contact whose name is on the list, screen, review.
+  console.log(`[m1 step] screening review at ${new Date().toISOString()}`);
   await page.getByRole("button", { name: "Add a person" }).click();
   await page.getByLabel("Name", { exact: true }).fill("Maher al Assad");
   await page.getByRole("button", { name: "Save" }).click();
@@ -151,6 +158,7 @@ test("M1 acceptance: seed suppliers screened, offline garage visit in under 30 s
   await expect(page.getByText("Decision saved.")).toBeVisible();
 
   // Arabic layout of the sales pipeline and contacts list.
+  console.log(`[m1 step] arabic pages at ${new Date().toISOString()}`);
   await page.goto(`${BASE}/settings`);
   await page.getByRole("button", { name: "العربية" }).click();
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
