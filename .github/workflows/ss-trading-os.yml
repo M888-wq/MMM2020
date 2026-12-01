@@ -1,7 +1,9 @@
 name: ss-trading-os
 
 on:
+  # Pull requests run CI; pushes only on main, so one change does not spend free minutes twice.
   push:
+    branches: [main]
     paths: ["ss-trading-os/**", ".github/workflows/ss-trading-os.yml"]
   pull_request:
     paths: ["ss-trading-os/**", ".github/workflows/ss-trading-os.yml"]
