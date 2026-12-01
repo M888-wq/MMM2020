@@ -20,7 +20,7 @@ test.describe.configure({ mode: "serial" });
 
 test.beforeAll(async () => {
   dataDir = mkdtempSync(join(tmpdir(), "sstos-e2e-m1-"));
-  const env = { ...process.env, SSTOS_DATA_DIR: dataDir, SSTOS_PORT: String(PORT), SSTOS_HOST: "127.0.0.1", SSTOS_INSTANCE: "e2e", SSTOS_PUBLIC_URL: BASE, SSTOS_FIELD_KEY: randomBytes(32).toString("base64") };
+  const env = { ...process.env, SSTOS_DATA_DIR: dataDir, SSTOS_PORT: String(PORT), SSTOS_HOST: "127.0.0.1", SSTOS_INSTANCE: "e2e", SSTOS_SDN_AUTOFETCH: "0", SSTOS_PUBLIC_URL: BASE, SSTOS_FIELD_KEY: randomBytes(32).toString("base64") };
   const out = execFileSync(process.execPath, ["dist/server/cli/invite.js", "--name", "Marc Sakr", "--role", "owner"], { env }).toString();
   inviteUrl = out.split("\n").find((l) => l.includes("/invite/"))!.trim();
   // The OFAC scheduler would try the network; tests upload a fixture list instead.

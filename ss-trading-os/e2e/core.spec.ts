@@ -21,7 +21,7 @@ const env = () => ({
   SSTOS_DATA_DIR: dataDir,
   SSTOS_PORT: String(PORT),
   SSTOS_HOST: "127.0.0.1",
-  SSTOS_INSTANCE: "e2e",
+  SSTOS_INSTANCE: "e2e", SSTOS_SDN_AUTOFETCH: "0",
   SSTOS_PUBLIC_URL: BASE,
   SSTOS_FIELD_KEY: randomBytes(32).toString("base64"),
 });

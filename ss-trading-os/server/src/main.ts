@@ -41,7 +41,9 @@ async function main() {
   log("info", "server started", { url: cfg.publicUrl, host: cfg.host, port: cfg.port, instance: cfg.instance, tls: Boolean(cfg.tls) });
 
   const stopBackups = startBackupScheduler(db, cfg, (m) => log("warn", m));
-  const stopSdn = startSdnScheduler(db, (m) => log("info", m));
+  // SSTOS_SDN_AUTOFETCH=0: no automatic OFAC download (manual "Download" or file upload only). Used by tests,
+  // and useful where OFAC cannot be reached.
+  const stopSdn = process.env.SSTOS_SDN_AUTOFETCH === "0" ? () => undefined : startSdnScheduler(db, (m) => log("info", m));
 
   let stopping = false;
   const shutdown = (signal: string) => {

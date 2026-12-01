@@ -41,3 +41,10 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: End to end tests (mobile viewport, Arabic and English, offline)
         run: npm run test:e2e
+      - name: Keep browser test evidence when they fail
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-test-results
+          path: ss-trading-os/test-results
+          retention-days: 7
