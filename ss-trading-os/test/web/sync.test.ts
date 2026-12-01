@@ -98,3 +98,14 @@ describe("offline outbox and sync", () => {
     expect(engine.getStatus().failed).toBe(1);
   });
 });
+
+describe("local defaults", () => {
+  it("a task created on the device is open and normal priority before it ever syncs", async () => {
+    const engine = new SyncEngine(local, (async () => {
+      throw new TypeError("offline");
+    }) as typeof fetch, () => "user-1");
+    const id = await engine.saveTask({ title: "Offline task" });
+    const row = await local.tasks.get(id);
+    expect(row).toMatchObject({ status: "open", priority: "normal", owner_user_id: "user-1", version: 0 });
+  });
+});

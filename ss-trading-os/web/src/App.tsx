@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { Component, lazy, Suspense, useEffect, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Redirect, Route, Switch, useLocation } from "wouter";
 import { AppProvider, useApp } from "./state/app.js";
@@ -6,10 +6,44 @@ import { AppShell } from "./components/AppShell.js";
 import { InvitePage, LoginPage, TotpSetupPage, TotpVerifyPage } from "./pages/Auth.js";
 import { HomePage } from "./pages/Home.js";
 import { TasksPage } from "./pages/Tasks.js";
-import { SettingsPage } from "./pages/Settings.js";
-import { HealthPage } from "./pages/Health.js";
-import { DesignPage } from "./pages/Design.js";
+// Loaded on demand (still cached for offline use by the service worker).
+const SettingsPage = lazy(() => import("./pages/Settings.js").then((m) => ({ default: m.SettingsPage })));
+// Loaded on demand (still cached for offline use by the service worker).
+const HealthPage = lazy(() => import("./pages/Health.js").then((m) => ({ default: m.HealthPage })));
+// Loaded on demand (still cached for offline use by the service worker).
+const DesignPage = lazy(() => import("./pages/Design.js").then((m) => ({ default: m.DesignPage })));
+import { PartiesPage, PartyFormPage } from "./pages/Parties.js";
+import { PartyDetailPage } from "./pages/PartyDetail.js";
+// Loaded on demand (still cached for offline use by the service worker).
+const PipelinePage = lazy(() => import("./pages/Pipeline.js").then((m) => ({ default: m.PipelinePage })));
+import { VisitsPage } from "./pages/Visits.js";
+// Loaded on demand (still cached for offline use by the service worker).
+const CompliancePage = lazy(() => import("./pages/Compliance.js").then((m) => ({ default: m.CompliancePage })));
+// Loaded on demand (still cached for offline use by the service worker).
+const ResearchPage = lazy(() => import("./pages/Research.js").then((m) => ({ default: m.ResearchPage })));
+// Loaded on demand (still cached for offline use by the service worker).
+const TemplatesPage = lazy(() => import("./pages/Templates.js").then((m) => ({ default: m.TemplatesPage })));
+import { MorePage } from "./pages/More.js";
 import { can } from "../../shared/permissions.js";
+
+/** If an on demand page cannot load (offline before the app finished caching), say so instead of waiting forever. */
+class PageLoadBoundary extends Component<{ children: ReactNode; message: string; retry: string }, { failed: boolean }> {
+  override state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  override render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <div className="empty" role="alert">
+        <p>{this.props.message}</p>
+        <button className="btn" onClick={() => window.location.reload()}>
+          {this.props.retry}
+        </button>
+      </div>
+    );
+  }
+}
 
 function NotFound() {
   const { t } = useTranslation();
@@ -59,9 +93,22 @@ function Routes() {
 
   return (
     <AppShell>
+      <PageLoadBoundary key={location} message={t("errors.pageOffline")} retry={t("common.retry")}>
+      <Suspense fallback={<div className="skeleton" style={{ height: 160 }} aria-busy="true" />}>
       <Switch>
         <Route path="/" component={HomePage} />
         <Route path="/tasks" component={TasksPage} />
+        <Route path="/parties">{can(me?.role, "parties", "read") ? <PartiesPage /> : <NotFound />}</Route>
+        <Route path="/parties/new">{can(me?.role, "parties", "create") ? <PartyFormPage /> : <NotFound />}</Route>
+        <Route path="/parties/:id/edit">{(p) => (can(me?.role, "parties", "update") ? <PartyFormPage id={p.id} /> : <NotFound />)}</Route>
+        <Route path="/parties/:id">{(p) => <PartyDetailPage id={p.id} />}</Route>
+        <Route path="/pipeline/sales">{<PipelinePage kind="sales" />}</Route>
+        <Route path="/pipeline/suppliers">{<PipelinePage kind="suppliers" />}</Route>
+        <Route path="/visits" component={VisitsPage} />
+        <Route path="/compliance">{can(me?.role, "screenings", "read") ? <CompliancePage /> : <NotFound />}</Route>
+        <Route path="/research">{can(me?.role, "research", "read") ? <ResearchPage /> : <NotFound />}</Route>
+        <Route path="/templates" component={TemplatesPage} />
+        <Route path="/more" component={MorePage} />
         <Route path="/settings" component={SettingsPage} />
         <Route path="/health">{can(me?.role, "health", "read") ? <HealthPage /> : <NotFound />}</Route>
         <Route path="/design" component={DesignPage} />
@@ -76,6 +123,8 @@ function Routes() {
         </Route>
         <Route component={NotFound} />
       </Switch>
+      </Suspense>
+      </PageLoadBoundary>
     </AppShell>
   );
 }

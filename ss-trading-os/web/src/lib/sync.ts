@@ -100,7 +100,12 @@ export class SyncEngine {
   saveTask(input: Partial<TaskRecord> & { title: string }, id?: string): Promise<string> {
     const data: Partial<TaskRecord> = { title: input.title };
     for (const k of ["notes", "status", "priority", "due_date", "owner_user_id", "linked_table", "linked_id"] as const) if (input[k] !== undefined) (data as Record<string, unknown>)[k] = input[k];
-    if (!id && data.owner_user_id === undefined) data.owner_user_id = this.userId();
+    if (!id) {
+      // Same defaults as the server, so a new task shows correctly on this device before it syncs.
+      if (data.owner_user_id === undefined) data.owner_user_id = this.userId();
+      if (data.status === undefined) data.status = "open";
+      if (data.priority === undefined) data.priority = "normal";
+    }
     return this.save("tasks", data, id ?? input.id ?? uuidv7());
   }
 

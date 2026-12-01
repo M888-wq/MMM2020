@@ -15,6 +15,7 @@ let dataDir: string;
 let inviteUrl: string;
 let totpSecret = "";
 let recoveryCodes: string[] = [];
+const MY_TASKS = ["زيارة كراج أبو أحمد في كفرسوسة", "Call HYPCO about Shell prices", "سعر زيت 5W-30 في البرامكة", "Follow up Mekaconsul"];
 const env = () => ({
   ...process.env,
   SSTOS_DATA_DIR: dataDir,
@@ -103,7 +104,8 @@ test("onboarding, Arabic RTL, offline tasks that sync exactly once", async ({ pa
 
   // Reload while offline: the service worker serves the app and IndexedDB still has the tasks.
   await page.reload();
-  await expect(page.getByTestId("task-list").locator("li")).toHaveCount(4);
+  // The 4 tasks entered offline are still there (besides the 6 seed tasks every new install starts with).
+  for (const title of MY_TASKS) await expect(page.getByTestId("task-list").getByText(title)).toBeVisible();
 
   // Back online: one sync, no duplicates.
   await context.setOffline(false);
@@ -111,9 +113,9 @@ test("onboarding, Arabic RTL, offline tasks that sync exactly once", async ({ pa
   await expect(page.getByTestId("sync-indicator")).toHaveAttribute("data-state", "synced", { timeout: 15_000 });
   await expect(page.getByTestId("sync-indicator")).toHaveAttribute("data-pending", "0");
   await page.reload();
-  await expect(page.getByTestId("task-list").locator("li")).toHaveCount(4);
+  for (const title of MY_TASKS) await expect(page.getByTestId("task-list").getByText(title, { exact: true })).toHaveCount(1);
   const db = new Database(join(dataDir, "sstos.sqlite"), { readonly: true });
-  expect((db.prepare("SELECT COUNT(*) AS n FROM tasks").get() as { n: number }).n).toBe(4);
+  expect((db.prepare("SELECT COUNT(*) AS n FROM tasks WHERE created_by IS NOT NULL").get() as { n: number }).n).toBe(4);
   expect((db.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE entity = 'tasks' AND action = 'create'").get() as { n: number }).n).toBe(4);
   db.close();
 
@@ -150,6 +152,8 @@ async function signInWithRecovery(page: Page, code: string) {
   await page.getByLabel("Recovery code").fill(code);
   await page.getByRole("button", { name: "Confirm" }).click();
   await expect(page.getByRole("heading", { name: /Hello/ })).toBeVisible();
+  // A real first install caches itself in the background; tests wait for that before going offline.
+  await page.evaluate(() => navigator.serviceWorker.ready);
 }
 
 const localTaskCount = (page: Page) =>

@@ -1,6 +1,6 @@
 # Task Plan
 
-Status: v0.2, 2026-12-01. Gate G0 passed: Marc approved the spec on 2026-12-01 and chose LAN only for Milestone 0. Milestone 0 progress is marked below.
+Status: v0.3, 2026-12-01. Gate G0 passed (spec approved, LAN only). Milestone 0 built. Milestone 1 (slim, CRM and compliance) built; see the status column of the Lean Release table.
 Scope choice made by Marc on 2026-12-01: **Lean first.**
 
 ## Gates
@@ -33,26 +33,26 @@ Scope choice made by Marc on 2026-12-01: **Lean first.**
 
 ## Lean Release (slim Milestone 1 plus Lean slice of Milestone 2)
 
-| # | Task |
-|---|---|
-| L.1 | Parties, types, contacts, duplicate detection (phone and normalized name) |
-| L.2 | Interactions with auto follow up tasks; party timeline page |
-| L.3 | Sales and supplier pipeline boards |
-| L.4 | Visit planner with 30 second offline logging flow |
-| L.5 | WhatsApp templates (ar and en) with `wa.me` links and auto logging |
-| L.6 | Research Inbox: markdown table parser, preview, dedupe, convert |
-| L.7 | SDN importer, matcher, screening workflow, re screening schedule, evidence upload |
-| L.8 | Registration tracker, advisors, advisor confirmations, red flag wording warnings |
-| L.9 | Tasks, comments with mentions, partner feed, handoffs with read receipts |
-| L.10 | Brands and minimal products; market price observations with photo; price history chart |
-| L.11 | Exchange rates by type with official versus parallel chart; staleness |
-| L.12 | Chart of accounts, journal engine, fiscal periods, invariant and property tests (TDD) |
-| L.13 | Cash accounts, transfers in transit, expenses posting to ledger |
-| L.14 | Partner capital, partnership agreement tracker and red badge |
-| L.15 | Lean Command Center |
-| L.16 | Seed data (section 6.2 of SPEC); demo data toggle and one click delete |
-| L.17 | User guide (ar and en) for the Lean features; go live checklist |
-| L.18 | Independent reviews: security, accounting correctness, UX and accessibility; fix critical findings |
+| # | Task | Status |
+|---|---|---|
+| L.1 | Parties, types, contacts, duplicate detection (phone and normalized name) | DONE |
+| L.2 | Interactions with auto follow up tasks; party timeline page | DONE |
+| L.3 | Sales and supplier pipeline boards | DONE |
+| L.4 | Visit planner with 30 second offline logging flow | DONE |
+| L.5 | WhatsApp templates (ar and en) with `wa.me` links and auto logging | DONE |
+| L.6 | Research Inbox: markdown table parser, preview, dedupe, convert | DONE |
+| L.7 | SDN importer, matcher, screening workflow, re screening schedule, evidence upload | DONE (tested on the real list); evidence is a text note for now, file attachments come with the documents vault |
+| L.8 | Registration tracker, advisors, advisor confirmations, red flag wording warnings | DONE |
+| L.9 | Tasks, comments with mentions, partner feed, handoffs with read receipts | DONE |
+| L.10 | Brands and minimal products; market price observations with photo; price history chart | next (Milestone 2) |
+| L.11 | Exchange rates by type with official versus parallel chart; staleness | next |
+| L.12 | Chart of accounts, journal engine, fiscal periods, invariant and property tests (TDD) | next |
+| L.13 | Cash accounts, transfers in transit, expenses posting to ledger | next |
+| L.14 | Partner capital, partnership agreement tracker and red badge | next |
+| L.15 | Lean Command Center | partly (Command Center has today, alerts, feed, handoffs) |
+| L.16 | Seed data (section 6.2 of SPEC); demo data toggle and one click delete | DONE for Milestone 1 seed; demo data toggle not built (no demo data used) |
+| L.17 | User guide (ar and en) for the Lean features; go live checklist | not started |
+| L.18 | Independent reviews: security, accounting correctness, UX and accessibility; fix critical findings | Milestone 1 security and correctness review: in progress |
 
 **Lean Release acceptance criteria**
 1. All 8 seed suppliers are in the supplier pipeline with screening records.

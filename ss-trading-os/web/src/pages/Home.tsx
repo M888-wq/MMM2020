@@ -1,12 +1,13 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "wouter";
 import { useApp, useLive } from "../state/app.js";
 import { api } from "../lib/api.js";
-import { formatDate } from "../lib/format.js";
+import { formatDate, formatDateTime } from "../lib/format.js";
+import { partyName, today, useParties } from "../lib/data.js";
 import { Icon } from "../components/Icon.js";
 import { alertText } from "../lib/alerts.js";
-import type { TaskRecord } from "../../../shared/sync.js";
+import type { TaskRecord, VisitRecord } from "../../../shared/sync.js";
 
 interface Alert {
   code: string;
@@ -15,11 +16,35 @@ interface Alert {
   params?: Record<string, string>;
 }
 
+interface FeedItem {
+  seq: number;
+  at: string;
+  who: string;
+  action: string;
+  entity: string;
+  text: string | null;
+  partyId: string | null;
+}
+
+interface InboxItem {
+  id: string;
+  record_table: string;
+  record_id: string;
+  body: string;
+  is_handoff: number;
+  created_at: string;
+  author: string;
+  read_at: string | null;
+}
+
 export function HomePage() {
   const { t } = useTranslation();
   const { me, localDb, prefs, offline } = useApp();
+  const parties = useParties();
   const [alerts, setAlerts] = useState<Alert[] | null>(null);
-  const today = new Date().toISOString().slice(0, 10);
+  const [feed, setFeed] = useState<FeedItem[] | null>(null);
+  const [inbox, setInbox] = useState<InboxItem[]>([]);
+  const day = today();
   const tasks = useLive(
     () =>
       localDb.tasks
@@ -30,13 +55,40 @@ export function HomePage() {
     [me?.id],
     [] as TaskRecord[],
   );
+  const visitsToday = useLive(() => localDb.visits.where("planned_for").equals(day).toArray(), [day], [] as VisitRecord[]);
+  const dueNow = tasks.filter((x) => x.due_date && x.due_date <= day);
+  const later = tasks.filter((x) => !x.due_date || x.due_date > day);
+  const name = (id: string | null) => (id ? partyName(parties.find((p) => p.id === id), prefs.language) : "");
 
-  useEffect(() => {
+  const load = useCallback(() => {
     if (offline) return;
-    api<{ alerts: Alert[] }>("/api/alerts")
-      .then((r) => setAlerts(r.alerts))
-      .catch(() => setAlerts(null));
+    api<{ alerts: Alert[] }>("/api/alerts").then((r) => setAlerts(r.alerts)).catch(() => setAlerts(null));
+    api<{ items: FeedItem[] }>("/api/feed").then((r) => setFeed(r.items)).catch(() => setFeed(null));
+    api<{ items: InboxItem[] }>("/api/inbox").then((r) => setInbox(r.items)).catch(() => setInbox([]));
   }, [offline]);
+  useEffect(load, [load]);
+
+  const markRead = async (id: string) => {
+    await api(`/api/comments/${id}/read`, { method: "POST", body: {} }).catch(() => undefined);
+    load();
+  };
+
+  const taskRow = (task: TaskRecord) => (
+    <li key={task.id}>
+      <span className="grow">
+        {task.title}
+        {task.linked_table === "parties" && task.linked_id && (
+          <>
+            {" · "}
+            <Link href={`/parties/${task.linked_id}`}>{name(task.linked_id)}</Link>
+          </>
+        )}
+      </span>
+      {task.due_date && <span className={`badge ${task.due_date < day ? "badge-danger" : task.due_date === day ? "badge-warn" : "badge-muted"}`}>{formatDate(task.due_date, prefs)}</span>}
+    </li>
+  );
+
+  const unread = inbox.filter((i) => !i.read_at);
 
   return (
     <div className="stack">
@@ -51,6 +103,23 @@ export function HomePage() {
         </div>
       )}
 
+      <section className="card" aria-labelledby="qa-h">
+        <h2 id="qa-h" className="visually-hidden">
+          {t("home.quickActions")}
+        </h2>
+        <div className="row" style={{ gap: "var(--sp-2)" }}>
+          <Link href="/visits" className="btn btn-primary">
+            <Icon name="plus" /> {t("home.logVisit")}
+          </Link>
+          <Link href="/parties/new" className="btn">
+            {t("crm.newParty")}
+          </Link>
+          <Link href="/tasks?new=1" className="btn">
+            {t("tasks.new")}
+          </Link>
+        </div>
+      </section>
+
       <section className="card" aria-labelledby="alerts-h">
         <h2 id="alerts-h">{t("home.alerts")}</h2>
         <div className="stack" style={{ gap: "var(--sp-2)" }}>
@@ -60,9 +129,12 @@ export function HomePage() {
             <p>{t("home.agreementMissing")}</p>
           </div>
           {alerts?.map((a) => (
-            <div key={a.code + a.message} className={`alert alert-${a.severity}`} data-testid="alert">
+            <div key={a.code + a.message} className={`alert alert-${a.severity}`} data-testid="alert" data-code={a.code}>
               <Icon name="alert" />
-              <p>{alertText(t, a)}</p>
+              <p>
+                {alertText(t, a)}{" "}
+                {(a.code.startsWith("sdn") || a.code.startsWith("parties_unscreened") || a.code.startsWith("screenings")) && <Link href="/compliance">{t("home.open")}</Link>}
+              </p>
             </div>
           ))}
           {alerts && alerts.length === 0 && <p className="muted">{t("home.noAlerts")}</p>}
@@ -70,34 +142,79 @@ export function HomePage() {
       </section>
 
       <div className="grid">
-        <section className="card" aria-labelledby="tasks-h">
-          <div className="page-head" style={{ marginBottom: "var(--sp-2)" }}>
-            <h2 id="tasks-h" style={{ margin: 0 }}>{t("home.myTasks")}</h2>
-            <Link href="/tasks?new=1" className="btn btn-sm">
-              <Icon name="plus" /> {t("tasks.new")}
-            </Link>
-          </div>
-          {tasks.length === 0 ? (
-            <p className="muted">{t("home.noTasks")}</p>
+        <section className="card" aria-labelledby="today-h">
+          <h2 id="today-h">{t("home.today")}</h2>
+          {visitsToday.length > 0 && (
+            <p>
+              <Link href="/visits">{t("home.visitsToday", { count: visitsToday.filter((v) => v.status === "planned").length, done: visitsToday.filter((v) => v.status === "done").length })}</Link>
+            </p>
+          )}
+          {dueNow.length === 0 ? <p className="muted">{t("home.nothingDue")}</p> : <ul className="list">{dueNow.map(taskRow)}</ul>}
+        </section>
+
+        <section className="card" aria-labelledby="inbox-h">
+          <h2 id="inbox-h">
+            {t("home.forYou")} {unread.length > 0 && <span className="badge badge-danger num">{unread.length}</span>}
+          </h2>
+          {inbox.length === 0 ? (
+            <p className="muted">{t("home.forYouEmpty")}</p>
           ) : (
             <ul className="list">
-              {tasks.slice(0, 6).map((task) => (
-                <li key={task.id}>
-                  <span className="grow">{task.title}</span>
-                  {task.due_date && (
-                    <span className={`badge ${task.due_date < today ? "badge-danger" : task.due_date === today ? "badge-warn" : "badge-muted"}`}>
-                      {formatDate(task.due_date, prefs)}
-                    </span>
+              {inbox.slice(0, 6).map((i) => (
+                <li key={i.id} style={{ alignItems: "flex-start" }}>
+                  <div className="grow">
+                    <div style={{ fontSize: "var(--fs-sm)" }}>
+                      <strong>{i.author}</strong> {i.is_handoff ? <span className="badge badge-info">{t("crm.handoff")}</span> : null}{" "}
+                      {i.record_table === "parties" && <Link href={`/parties/${i.record_id}`}>{name(i.record_id)}</Link>}
+                    </div>
+                    <div>{i.body}</div>
+                  </div>
+                  {i.read_at ? (
+                    <span className="badge badge-muted">{t("home.seen")}</span>
+                  ) : (
+                    <button className="btn btn-sm" onClick={() => void markRead(i.id)}>
+                      {t("home.markSeen")}
+                    </button>
                   )}
                 </li>
               ))}
             </ul>
           )}
         </section>
+      </div>
 
-        <section className="card" aria-labelledby="next-h">
-          <h2 id="next-h">{t("home.comingNext")}</h2>
-          <p className="muted">{t("home.comingNextBody")}</p>
+      <div className="grid">
+        <section className="card" aria-labelledby="tasks-h">
+          <div className="page-head" style={{ marginBottom: "var(--sp-2)" }}>
+            <h2 id="tasks-h" style={{ margin: 0 }}>
+              {t("home.myTasks")}
+            </h2>
+            <Link href="/tasks?new=1" className="btn btn-sm">
+              <Icon name="plus" /> {t("tasks.new")}
+            </Link>
+          </div>
+          {later.length === 0 ? <p className="muted">{t("home.noTasks")}</p> : <ul className="list">{later.slice(0, 8).map(taskRow)}</ul>}
+        </section>
+
+        <section className="card" aria-labelledby="feed-h">
+          <h2 id="feed-h">{t("home.partnerFeed")}</h2>
+          {!feed || feed.length === 0 ? (
+            <p className="muted">{offline ? t("errors.offline") : t("home.feedEmpty")}</p>
+          ) : (
+            <ul className="list" data-testid="partner-feed">
+              {feed.slice(0, 10).map((f) => (
+                <li key={f.seq} style={{ alignItems: "flex-start" }}>
+                  <div className="grow" style={{ fontSize: "var(--fs-sm)" }}>
+                    <strong>{f.who}</strong> {t(`feed.${f.entity}`, { defaultValue: f.entity })} · {t(`feed.actions.${f.action.split(".")[0]}`, { defaultValue: f.action })}
+                    {f.text && <div>{f.partyId ? <Link href={`/parties/${f.partyId}`}>{f.text}</Link> : f.text}</div>}
+                  </div>
+                  <span className="muted" style={{ fontSize: "var(--fs-xs)" }}>
+                    {formatDateTime(f.at, prefs)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       </div>
     </div>

@@ -1,6 +1,8 @@
 # Data Model
 
-Status: DRAFT v0.1, 2026-12-01. Tables marked **[L]** are built in the Lean Release; the rest are designed now so later milestones need no rework.
+Status: v0.2, 2026-12-01. Tables marked **[L]** are built in the Lean Release; the rest are designed now so later milestones need no rework.
+
+**Built so far:** migration `0001_init` (Milestone 0: users, sessions, devices, recovery codes, invites, audit log, settings, idempotency keys, sync counter, tasks, backup runs) and `0002_crm_compliance` (Milestone 1). Deviations from the plan below, both in ADR-020: party types are a JSON array on `parties`, and pipeline stages are columns on `parties` (no `party_type_links`, `opportunities` or `supplier_onboarding` tables yet). Comments have a `comment_reads` table for handoff read receipts. SDN names live in `sdn_names` with normalized tokens.
 
 ## Conventions (every table)
 

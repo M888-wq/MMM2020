@@ -25,7 +25,7 @@ Versions below were read from the npm registry on 2026-12-01 and must be re-chec
 
 ## ADR-003: Packaging on the laptop
 
-- **Status:** ACCEPTED with the proposed default (native service). Laptop specs still unknown; service files for all three systems are in `deploy/`.
+- **Status:** ACCEPTED 2026-12-01. Marc's laptop is a **MacBook Pro with 16 GB RAM** (STATED by Marc). Decision: native launchd daemon under a dedicated `sstos` macOS user (`deploy/macos/com.sstrading.os.live.plist`, LAPTOP_SETUP.md section "macOS"). Docker Desktop is not used: its Linux VM would take more memory than the app itself (75 MB measured). FileVault must be on. Free disk and laptop age still unknown; the app plus a year of data and backups is expected to stay under a few GB (ASSUMPTION).
 - **Options:**
   1. Native service under a dedicated OS user (systemd on Linux, launchd on macOS, NSSM or Task Scheduler service on Windows). Lowest memory. Isolation by OS file permissions.
   2. Docker Compose. Stronger isolation and easy rebuild, but Docker Desktop on macOS and Windows runs a VM that commonly takes 1 GB or more of RAM by itself (ASSUMPTION, to be measured), which breaks the 500 MB budget.
@@ -142,3 +142,22 @@ Versions below were read from the npm registry on 2026-12-01 and must be re-chec
 - **Why:** browsers only allow service workers (offline app, install to home screen) on HTTPS or on `localhost`. A LAN address like `http://192.168.1.20` would not work offline on phones.
 - **Decision:** `mkcert` creates a local certificate authority and a certificate for the laptop's fixed LAN address. The root certificate is installed on each partner's phone (LAPTOP_SETUP.md section 6). The server reads `SSTOS_TLS_CERT` and `SSTOS_TLS_KEY`.
 - **Risk:** the root key on the laptop must stay private (SECURITY.md).
+
+## ADR-019: Sanctions name matching method
+
+- **Status:** ACCEPTED 2026-12-01 (Milestone 1)
+- **Context:** the brief asks for fuzzy matching of party names, including Arabic transliteration variants, against the OFAC SDN list, with every possible match reviewed by a person and nothing cleared automatically.
+- **Decision:**
+  - Data: `SDN.CSV` (primary names) and `ALT.CSV` (aliases) from OFAC's Sanctions List Service, downloaded weekly, or uploaded as files when OFAC cannot be reached. Individuals ("LAST, First") are indexed in both orders. Names of the two latest imports are kept.
+  - Names checked per party: legal, trade and Arabic names, plus every contact person at the party (owners are often the sanctioned link).
+  - Score: tokens after normalization (Arabic letter unification, transliteration, company words such as "LLC" and "trading" removed). Two way, weighted token coverage: how much of the query is found in the listed name counts double, how much of the listed name is found in the query counts once. Rare tokens weigh more than common ones ("bank", "commercial", "Ahmad"), using inverse document frequency from the list itself. Arabic script names are also compared by consonant skeleton (Arabic omits short vowels). Threshold 0.85 means "possible match".
+  - A possible match needs a person to decide: clearing requires a written reason (10+ characters, enforced in the database) and confirmation that the official OFAC Sanctions List Search was checked by hand. A confirmed match blocks. A later re-screen with the same candidates shows the earlier decision so it can be repeated in one step, still by a person.
+  - A changed list makes every party due for re-screening at once; otherwise every 90 days.
+- **Measured on the real list published 2026-11-20 (19,629 entries, 56,058 indexed names):** 16 of 16 known listed names found, including Arabic script spellings ("ماهر الأسد", "رامي مخلوف") and Latin variants ("Maher Assad", "Rami Makhluf", "Hizballah", "Khoder Bin Ali"). 8 of 21 known clean names were flagged for review (all short, brand like names such as "Castrol" vs "ASTROL-1"); about 100 ms per party.
+- **Trade off:** we accept false flags (minutes of review) to avoid misses (legal exposure). The tool is a screening aid, not legal advice; edge cases go to a US sanctions attorney.
+- **Reachability:** OFAC redirects downloads to a US government AWS storage host. Whether that is reachable from Syria and Lebanon is not known yet; the file upload path covers the case where it is not.
+
+## ADR-020: Pipeline stages and party types stored on the party
+
+- **Status:** ACCEPTED 2026-12-01
+- **Decision:** party types are a JSON array column on `parties` (instead of a `party_type_links` table), and the sales and supplier pipeline stages are columns on `parties` (instead of separate `opportunities` and `supplier_onboarding` tables). Reason: both partners work offline on phones; one synced record per party is simpler and conflict free enough for two users. Deal values, probabilities and multiple deals per party arrive with quotes and orders in Milestone 3, as an `opportunities` table, without changing this.

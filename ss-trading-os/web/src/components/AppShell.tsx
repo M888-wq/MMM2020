@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation } from "wouter";
 import { useApp } from "../state/app.js";
-import { can } from "../../../shared/permissions.js";
+import { can, type Role } from "../../../shared/permissions.js";
 import { Icon, type IconName } from "./Icon.js";
 import { SyncIndicator } from "./SyncIndicator.js";
 import { CommandPalette } from "./CommandPalette.js";
@@ -13,19 +14,35 @@ interface NavItem {
   icon: IconName;
 }
 
+/** Every page in the menu, filtered by role. The phone bottom bar shows the first four plus "More". */
+export function navItems(t: TFunction, role: Role | undefined): NavItem[] {
+  const items: (NavItem & { show?: boolean })[] = [
+    { href: "/", label: t("nav.home"), icon: "home" },
+    { href: "/parties", label: t("nav.parties"), icon: "parties", show: can(role, "parties", "read") },
+    { href: "/visits", label: t("nav.visits"), icon: "visits", show: can(role, "interactions", "create") },
+    { href: "/tasks", label: t("nav.tasks"), icon: "tasks", show: can(role, "tasks", "read") },
+    { href: "/pipeline/sales", label: t("nav.pipeline"), icon: "pipeline", show: can(role, "parties", "read") },
+    { href: "/compliance", label: t("nav.compliance"), icon: "compliance", show: can(role, "screenings", "read") },
+    { href: "/research", label: t("nav.research"), icon: "research", show: can(role, "research", "read") },
+    { href: "/templates", label: t("nav.templates"), icon: "templates", show: can(role, "templates", "read") },
+    { href: "/health", label: t("nav.health"), icon: "health", show: can(role, "health", "read") },
+    { href: "/settings", label: t("nav.settings"), icon: "settings" },
+    { href: "/design", label: t("nav.design"), icon: "design" },
+  ];
+  return items.filter((i) => i.show !== false);
+}
+
 export function AppShell({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const [location] = useLocation();
   const { me, instance } = useApp();
-  const items: NavItem[] = [
-    { href: "/", label: t("nav.home"), icon: "home" },
-    { href: "/tasks", label: t("nav.tasks"), icon: "tasks" },
-    ...(can(me?.role, "health", "read") ? [{ href: "/health", label: t("nav.health"), icon: "health" as const }] : []),
-    { href: "/settings", label: t("nav.settings"), icon: "settings" },
-    { href: "/design", label: t("nav.design"), icon: "design" },
-  ];
-  const mobile = items.filter((i) => i.href !== "/design").slice(0, 4);
-  const current = (href: string) => (href === "/" ? location === "/" : location.startsWith(href)) ? "page" : undefined;
+  const items = navItems(t, me?.role);
+  const mobile = [...items.slice(0, 4), { href: "/more", label: t("nav.more"), icon: "more" as const }];
+  const current = (href: string) => {
+    if (href === "/") return location === "/" ? "page" : undefined;
+    const base = href.split("/").slice(0, 2).join("/");
+    return location.startsWith(base) ? "page" : undefined;
+  };
 
   return (
     <>
