@@ -204,7 +204,16 @@ export const MAX_OPS_PER_PUSH = 200;
 /** Screening status of a party as shown on badges and used by gates (SPEC 6.2). */
 export type ScreeningStatus = "unscreened" | "clear" | "review" | "blocked" | "due";
 
-export function screeningStatus(latest: Pick<ScreeningRecord, "result" | "decision" | "next_due"> | undefined, now = new Date().toISOString()): ScreeningStatus {
+/**
+ * `everConfirmed`: any screening of this party ever ended as a confirmed match. That block stays,
+ * whatever later screenings say (for example after a rename), until a person records an un-block.
+ */
+export function screeningStatus(
+  latest: Pick<ScreeningRecord, "result" | "decision" | "next_due"> | undefined,
+  now = new Date().toISOString(),
+  everConfirmed = false,
+): ScreeningStatus {
+  if (everConfirmed) return "blocked";
   if (!latest) return "unscreened";
   if (latest.result === "confirmed_match" || latest.decision === "confirmed") return "blocked";
   if (latest.result === "possible_match" && !latest.decision) return "review";

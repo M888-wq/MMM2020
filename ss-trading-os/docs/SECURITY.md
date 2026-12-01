@@ -60,6 +60,26 @@ A separate security review agent read the Milestone 0 code and ran proof of conc
 | 8 | Low | A second person could not sign in on a shared phone (old device id refused) | Fixed (new device id at every sign out); browser test |
 | 9 | Low | No body size limit; token not rotated after 2FA; raw usernames (maybe passwords) in the audit log | Fixed; tested |
 
+## Independent review of Milestone 1, 2026-12-01
+
+No critical findings; no SQL injection or XSS found, and screenings cannot be forged through sync.
+
+| # | Severity | Finding | Status |
+|---|---|---|---|
+| 1 | High | A renamed party (or one with a new person) kept its "clear" status; a later bulk re-screen could even turn a confirmed match "clear" with no person deciding | Fixed: name changes make the screening due at once, earlier names are always re-checked, a confirmed match sticks, blocked parties are kept out of bulk screening; tested |
+| 2 | High | The matcher missed common forms: "Maher Assad" vs "AL-ASSAD", "Abdel Rahman" vs "ABD AL-RAHMAN", listed names inside trade names | Fixed (ADR-019 revision); 7 regression cases; real list recall 21/23 with one documented gap |
+| 3 | Medium | Handoff comments reached advisor and accountant roles | Fixed; tested |
+| 4 | Medium | The partner feed showed compliance and research text to staff | Fixed (per role entity filter); tested |
+| 5 | Medium | Any editor could mark a supplier "screened" or "approved" without a screening | Fixed (Owner or Partner only, and only while clear); tested |
+| 6 | Medium | An empty or wrong alias file was accepted, silently losing aliases | Fixed (alias file checks, entity type check); tested |
+| 7 | Low | Quadratic regex in the research parser (15.7 s on hostile input) | Fixed (linear pattern, line length cap); tested under 0.5 s |
+| 8 | Low | Uploading an older list reset freshness; unchanged downloads looked stale | Fixed (older list refused, freshness from the last successful check) |
+| 9 | Low | An idempotency key reused for another record returned "duplicate" | Fixed (key conflict); tested |
+| 10 | Low | Bad links in registrations returned a server error | Fixed (400 with a message); tested |
+| 11 | Low | Any reader could see who read any comment; anyone could probe comment ids | Fixed (only recipients mark read, only the author sees reads); tested |
+
+Not yet addressed: screening all due parties runs in one request (about 0.4 s per party); it should move to a background job before the contact list grows to hundreds.
+
 ## Reporting
 
 Security issues: tell Marc directly. Do not post details in group chats.

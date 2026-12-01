@@ -21,7 +21,9 @@ function fixtureList(extra: string[] = []) {
   rows.push(`5001,"AL-ASSAD, Maher","individual","PAARSSR-EO13894",-0- ,-0- ,-0- ,-0- ,-0- ,-0- ,-0- ,-0- `);
   rows.push(`5002,"SYRIAN COMPANY FOR INFORMATION TECHNOLOGY",-0- ,"NPWMD",-0- ,-0- ,-0- ,-0- ,-0- ,-0- ,-0- ,-0- `);
   rows.push(...extra);
+  // Real ALT files have about one alias per entry; the importer refuses lists without aliases.
   const alt = [`5002,1,"aka","SCIT",-0- `, `5001,2,"aka","ASSAD, Maher",-0- `];
+  for (let i = 1; i <= 1200; i++) alt.push(`${i},${100 + i},"aka","FILLER ALIAS ${i} QZX",-0- `);
   return { sdnCsv: rows.join("\r\n") + "\r\n\u001a", altCsv: alt.join("\r\n") };
 }
 

@@ -36,12 +36,17 @@ function cells(line: string): string[] {
   return s.split(/(?<!\\)\|/).map((c) => c.replace(/\\\|/g, "|").trim());
 }
 
-const isSeparator = (line: string) => /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(line);
+const MAX_LINE = 4000;
+// Linear time pattern on a trimmed, length capped line (the old pattern was quadratic on long space runs).
+const isSeparator = (line: string) => {
+  const t = line.trim();
+  return t.length <= MAX_LINE && /^\|?\s*:?-{2,}:?\s*(?:\|\s*:?-{2,}:?\s*)*\|?$/.test(t);
+};
 
 function clean(v: string | undefined): string | null {
   if (!v) return null;
   const t = v
-    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, "$1 $2")
+    .replace(/\[([^\][]+)\]\(([^()]+)\)/g, "$1 $2")
     .replace(/[*_`]/g, "")
     .trim();
   return t && !/^(n\/a|na|none|-|unknown)$/i.test(t) ? t : null;
@@ -58,7 +63,8 @@ function firstUrl(text: string | null): string | null {
 }
 
 export function parseResearchMarkdown(md: string): ParsedLead[] {
-  const lines = md.split(/\r?\n/);
+  // Very long lines are not table rows we can use; skipping them keeps parsing fast on any input.
+  const lines = md.split(/\r?\n/).map((l) => (l.length > MAX_LINE ? "" : l));
   const out: ParsedLead[] = [];
   for (let i = 0; i < lines.length - 1; i++) {
     if (!lines[i]!.includes("|") || !isSeparator(lines[i + 1]!)) continue;

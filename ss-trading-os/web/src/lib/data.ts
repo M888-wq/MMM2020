@@ -26,7 +26,11 @@ export function useScreeningIndex(): Map<string, { latest: ScreeningRecord; stat
   for (const s of [...rows].sort((a, b) => b.screened_at.localeCompare(a.screened_at))) {
     const cur = map.get(s.party_id);
     if (cur) cur.all.push(s);
-    else map.set(s.party_id, { latest: s, status: screeningStatus(s), all: [s] });
+    else map.set(s.party_id, { latest: s, status: "unscreened", all: [s] });
+  }
+  for (const v of map.values()) {
+    const ever = v.all.some((s) => s.decision === "confirmed" || s.result === "confirmed_match");
+    v.status = screeningStatus(v.latest, undefined, ever);
   }
   return map;
 }

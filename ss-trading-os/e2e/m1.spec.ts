@@ -50,7 +50,9 @@ function fixtureList() {
   const rows: string[] = [];
   for (let i = 1; i <= 1200; i++) rows.push(`${i},"FILLER ENTITY NUMBER ${i} ${String.fromCharCode(65 + (i % 26))}ZQX",-0- ,"SDGT",-0- ,-0- ,-0- ,-0- ,-0- ,-0- ,-0- ,-0- `);
   rows.push(`5001,"AL-ASSAD, Maher","individual","PAARSSR-EO13894",-0- ,-0- ,-0- ,-0- ,-0- ,-0- ,-0- ,-0- `);
-  return { sdn: rows.join("\r\n") + "\r\n", alt: `5001,2,"aka","ASSAD, Maher",-0- ` };
+  const alt = [`5001,2,"aka","ASSAD, Maher",-0- `];
+  for (let i = 1; i <= 1200; i++) alt.push(`${i},${100 + i},"aka","FILLER ALIAS ${i} QZX",-0- `);
+  return { sdn: rows.join("\r\n") + "\r\n", alt: alt.join("\r\n") };
 }
 
 test("M1 acceptance: seed suppliers screened, offline garage visit in under 30 seconds, synced once", async ({ page, context }) => {

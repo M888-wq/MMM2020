@@ -5,7 +5,7 @@ import { writeAudit } from "../audit.js";
 import { nowIso } from "../lib/time.js";
 import { isUuid } from "../lib/ids.js";
 import { can } from "../../../shared/permissions.js";
-import { JSON_FIELDS, SYNC_ENTITIES, WRITABLE_ENTITIES, type PullResponse, type SyncEntity, type SyncOp, type SyncOpResult } from "../../../shared/sync.js";
+import { JSON_FIELDS, SYNC_ENTITIES, WRITABLE_ENTITIES, screeningStatus, type PullResponse, type ScreeningRecord, type ScreeningStatus, type SyncEntity, type SyncOp, type SyncOpResult } from "../../../shared/sync.js";
 import { ENTITIES, PULL_RESOURCE } from "./entities.js";
 
 export const opSchema = z.object({
@@ -21,6 +21,26 @@ export const opSchema = z.object({
 export function nextSeq(db: DB): number {
   return (db.prepare("UPDATE sync_counter SET value = value + 1 WHERE id = 1 RETURNING value").get() as { value: number }).value;
 }
+
+/** Server side screening status of a party (latest screening, plus a confirmed match that sticks). */
+export function partyScreeningStatus(db: DB, partyId: string): ScreeningStatus {
+  const rows = db.prepare("SELECT result, decision, next_due FROM screenings WHERE party_id = ? AND deleted_at IS NULL ORDER BY screened_at DESC").all(partyId) as Pick<
+    ScreeningRecord,
+    "result" | "decision" | "next_due"
+  >[];
+  const ever = rows.some((r) => r.decision === "confirmed" || r.result === "confirmed_match");
+  return screeningStatus(rows[0], nowIso(), ever);
+}
+
+/** A name changed: the party's current screening no longer covers it, so it is due now. */
+export function expireLatestScreening(db: DB, partyId: string): void {
+  const t = nowIso();
+  const latest = db.prepare("SELECT id FROM screenings WHERE party_id = ? AND deleted_at IS NULL ORDER BY screened_at DESC LIMIT 1").get(partyId) as { id: string } | undefined;
+  if (latest) db.prepare("UPDATE screenings SET next_due = ?, version = version + 1, server_seq = ?, updated_at = ? WHERE id = ? AND next_due > ?").run(t, nextSeq(db), t, latest.id, t);
+}
+
+const NAME_FIELDS: Partial<Record<string, string[]>> = { parties: ["legal_name", "trade_name", "name_ar"], contacts: ["name", "name_ar", "party_id"] };
+const STAGES_NEEDING_CLEAR_SCREENING = new Set(["screened", "approved", "active"]);
 
 function reject(op: SyncOp, code: string, message: string): SyncOpResult {
   return { idempotencyKey: op.idempotencyKey, status: "rejected", id: op.id, code, message };
@@ -42,8 +62,10 @@ export function applyOp(db: DB, user: UserRow, deviceId: string | null, op: Sync
   const seen = db.prepare("SELECT user_id, result_json FROM idempotency_keys WHERE key = ?").get(op.idempotencyKey) as
     | { user_id: string; result_json: string }
     | undefined;
+  const seenFull = seen ? (db.prepare("SELECT entity, entity_id FROM idempotency_keys WHERE key = ?").get(op.idempotencyKey) as { entity: string; entity_id: string }) : null;
   if (seen) {
     if (seen.user_id !== user.id) return reject(op, "key_conflict", "Idempotency key already used by another user.");
+    if (seenFull && (seenFull.entity !== op.entity || seenFull.entity_id !== op.id)) return reject(op, "key_conflict", "Idempotency key already used for a different record.");
     const prev = JSON.parse(seen.result_json) as SyncOpResult;
     if (prev.status === "applied") return { idempotencyKey: op.idempotencyKey, status: "duplicate", id: prev.id, version: prev.version };
     return prev;
@@ -96,6 +118,13 @@ function apply(db: DB, user: UserRow, deviceId: string | null, op: SyncOp, reque
   const data = parsed.data as Record<string, unknown>;
   const jsonSet = new Set(spec.json);
 
+  // A supplier can only be marked screened, approved or active by someone allowed to decide screenings,
+  // and only while its screening is clear.
+  if (op.entity === "parties" && typeof data.supplier_stage === "string" && STAGES_NEEDING_CLEAR_SCREENING.has(data.supplier_stage) && data.supplier_stage !== existing?.supplier_stage) {
+    if (!can(user.role, "screenings", "update")) return reject(op, "forbidden", "Only an Owner or Partner can mark a supplier screened, approved or active.");
+    if (!existing || partyScreeningStatus(db, op.id) !== "clear") return reject(op, "screening_required", "Screen this supplier first: its OFAC screening must be clear.");
+  }
+
   // Merge: start from the existing row (or defaults), apply only the fields the client sent.
   const merged: Record<string, unknown> = existing ? { ...existing } : { ...(spec.defaults?.(user) ?? {}) };
   for (const k of spec.columns) if (data[k] !== undefined) merged[k] = data[k];
@@ -111,6 +140,7 @@ function apply(db: DB, user: UserRow, deviceId: string | null, op: SyncOp, reque
        VALUES (?, ${cols.map(() => "?").join(", ")}, 1, ?, ?, ?, ?, ?)`,
     ).run(op.id, ...values, seq, t, user.id, t, user.id);
     writeAudit(db, { userId: user.id, deviceId, action: "create", entity: spec.table, entityId: op.id, after: data, requestId });
+    if (op.entity === "contacts") expireLatestScreening(db, merged.party_id as string);
     return { idempotencyKey: op.idempotencyKey, status: "applied", id: op.id, version: 1, overwrote: false };
   }
   const version = (existing.version as number) + 1;
@@ -122,6 +152,14 @@ function apply(db: DB, user: UserRow, deviceId: string | null, op: SyncOp, reque
     user.id,
     op.id,
   );
+  const nameFields = NAME_FIELDS[op.entity] ?? [];
+  if (nameFields.some((f) => data[f] !== undefined && data[f] !== existing[f])) {
+    if (op.entity === "parties") expireLatestScreening(db, op.id);
+    if (op.entity === "contacts") {
+      expireLatestScreening(db, merged.party_id as string);
+      if (existing.party_id !== merged.party_id) expireLatestScreening(db, existing.party_id as string);
+    }
+  }
   const overwrote = op.baseVersion !== existing.version;
   writeAudit(db, { userId: user.id, deviceId, action: overwrote ? "update.lww_overwrite" : "update", entity: spec.table, entityId: op.id, before: existing, after: data, requestId });
   return { idempotencyKey: op.idempotencyKey, status: "applied", id: op.id, version, overwrote };

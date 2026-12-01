@@ -36,10 +36,27 @@ const STOPWORD_LIST = [
 // Stored in the same normalized form as name tokens (for example "llc" becomes "lc").
 const STOPWORDS = new Set(STOPWORD_LIST.map((w) => searchKey(w)));
 
+/** Spelling variants of very common given names, so they compare as one word. */
+const CANONICAL: [RegExp, string][] = [
+  [/^m[ou]hamm?[ae]d$|^mohd$|^mhmd$/, "muhamad"],
+  [/^ahm[ae]d$|^ahmd$/, "ahmad"],
+  [/^h[ou]s+[aeiy]+n$/, "husain"],
+  [/^mahm[ou]+d$/, "mahmud"],
+];
+
+/**
+ * Identity tokens of a name. Arabic articles ("al-", "el-", "ال") carry no identity and are dropped,
+ * and the "Abd al-/Abdel/Abdul" forms become "abd" plus the name, so the many spellings compare alike.
+ */
 export function nameTokens(name: string): string[] {
-  return searchKey(transliterateArabic(name))
+  const noArabicArticle = name.normalize("NFKC").replace(/(^|[\s\u00A0,(-])\u0627\u0644(?=[\u0600-\u06FF]{2,})/g, "$1");
+  const latin = transliterateArabic(noArabicArticle)
+    .replace(/\babd(?:[\s'\u2019-]*(?:al|el|ul|il))?[\s'\u2019-]*(?=[a-z]{3,})/gi, "abd ")
+    .replace(/\b(?:al|el|ul)[\s'\u2019-]+(?=[a-z])/gi, "");
+  return searchKey(latin)
     .split(" ")
-    .filter((t) => t.length > 1 && !STOPWORDS.has(t));
+    .map((t) => CANONICAL.find(([re]) => re.test(t))?.[1] ?? t)
+    .filter((t) => t.length > 1 && !STOPWORDS.has(t) && t !== "al" && t !== "el");
 }
 
 /** Jaro Winkler similarity in [0, 1]. */
@@ -85,13 +102,19 @@ export function hasArabic(s: string): boolean {
 
 /** Consonant skeleton: Arabic is written without short vowels, so "mkhlwf" and "makhluf" both become "mkhlf". */
 export function skeleton(token: string): string {
-  return token.replace(/[aeiouwy]/g, "").replace(/(.)\1+/g, "$1") || token;
+  // The first letter stays (an initial alif is a real letter: Ahmad is not Hamd).
+  return (token[0] ?? "") + token.slice(1).replace(/[aeiouwy]/g, "").replace(/(.)\1+/g, "$1");
 }
 
 function tokenSim(a: string, b: string, viaSkeleton: boolean): number {
   const direct = jaroWinkler(a, b);
-  if (!viaSkeleton || a.length < 3 || b.length < 3) return direct;
-  return Math.max(direct, jaroWinkler(skeleton(a), skeleton(b)));
+  if (!viaSkeleton) return direct;
+  const sa = skeleton(a);
+  const sb = skeleton(b);
+  // Skeletons of very short words say nothing ("abu" and "bio" would both be "ab").
+  if (sa.length < 3 || sb.length < 3) return direct;
+  // Same consonants in the same order = the same Arabic name written with or without vowels.
+  return sa === sb ? Math.max(direct, 0.97) : direct;
 }
 
 /** Weighted share of `from` tokens that find a close token in `to` (each token counted by its weight). */
@@ -126,15 +149,42 @@ export function nameScore(queryTokens: string[], candidateTokens: string[], weig
 }
 
 /** Inverse document frequency of each token across the list: rare tokens identify, common ones do not. */
-export function idfWeights(list: { tokens: string[] }[]): Weight {
+export type WeightFn = Weight & { rareAt?: number };
+
+/**
+ * Inverse document frequency from the list itself: rare tokens identify, common ones do not.
+ * Trade words around a listed name ("Hamsho Lubricants") are handled by listedNameContained.
+ */
+export function idfWeights(list: { tokens: string[] }[]): WeightFn {
   const df = new Map<string, number>();
   for (const n of list) for (const t of new Set(n.tokens)) df.set(t, (df.get(t) ?? 0) + 1);
   const n = Math.max(list.length, 1);
   const maxW = Math.log(n);
-  return (t) => {
+  const fn: WeightFn = (t) => {
     const d = df.get(t);
-    return Math.max(0.5, d ? Math.log(n / d) : maxW);
+    return d ? Math.max(0.5, Math.log(n / d)) : maxW;
   };
+  // A token found in at most 50 listed names counts as rare (identifying).
+  fn.rareAt = Math.log(n / 50);
+  return fn;
+}
+
+/**
+ * Second path to a flag: every word of the LISTED name appears in the party's name, and at least one of
+ * those words is rare. Catches "Hamsho Lubricants SARL" for "HAMSHO INTERNATIONAL GROUP" whatever else the
+ * party name contains. A one word listed name needs a near exact match ("MOLLY" must not flag "Liqui Moly").
+ */
+function listedNameContained(queryTokens: string[], candidateTokens: string[], weight: WeightFn, viaSkeleton: boolean): number {
+  let rareHit = false;
+  let min = 1;
+  for (const u of candidateTokens) {
+    let best = 0;
+    for (const t of queryTokens) best = Math.max(best, tokenSim(t, u, viaSkeleton));
+    min = Math.min(min, best);
+    if (best >= 0.9 && (weight.rareAt === undefined || weight(u) >= weight.rareAt)) rareHit = true;
+  }
+  const need = candidateTokens.length === 1 ? 0.99 : 0.9;
+  return rareHit && min >= need ? Math.round(min * 1000) / 1000 : 0;
 }
 
 /** "LAST, First Middle" (how the SDN list writes people) also as "First Middle LAST". */
@@ -165,14 +215,15 @@ export interface Candidate {
 }
 
 /** Best matches above the threshold, one per SDN entity, highest first. */
-export function findCandidates(queries: string[], list: ListName[], threshold = POSSIBLE_MATCH_THRESHOLD, max = 10, weight: Weight = () => 1): Candidate[] {
+export function findCandidates(queries: string[], list: ListName[], threshold = POSSIBLE_MATCH_THRESHOLD, max = 10, weight: WeightFn = () => 1): Candidate[] {
   const best = new Map<number, Candidate>();
   for (const q of queries) {
     const qt = nameTokens(q);
     if (!qt.length) continue;
     const arabic = hasArabic(q);
     for (const n of list) {
-      const s = nameScore(qt, n.tokens, weight, arabic);
+      let s = nameScore(qt, n.tokens, weight, arabic);
+      if (s < threshold) s = Math.max(s, listedNameContained(qt, n.tokens, weight, arabic));
       if (s < threshold) continue;
       const prev = best.get(n.entNum);
       if (!prev || prev.score < s)

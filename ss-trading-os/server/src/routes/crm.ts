@@ -110,6 +110,12 @@ export function registerCrmRoutes(d: CrmDeps, _app?: Hono) {
     advisor_must_confirm: z.boolean().optional(),
     notes: z.string().max(4000).nullable().optional(),
   });
+  /** Links must point at real records; a bad id is a 400, not a database error. */
+  const checkRegLinks = (b: { responsible_user_id?: string | null; advisor_party_id?: string | null }) => {
+    if (b.responsible_user_id && !db.prepare("SELECT 1 FROM users WHERE id = ? AND deleted_at IS NULL").get(b.responsible_user_id))
+      throw new ComplianceError("invalid", "Responsible person not found.");
+    if (b.advisor_party_id && !db.prepare("SELECT 1 FROM parties WHERE id = ? AND deleted_at IS NULL").get(b.advisor_party_id)) throw new ComplianceError("invalid", "Advisor not found.");
+  };
   const regCols = ["kind", "authority", "number", "status", "issue_date", "expiry_date", "responsible_user_id", "advisor_party_id", "advisor_must_confirm", "notes"];
 
   def("GET", "/api/registrations", perm("compliance", "read"), (c) =>
@@ -118,6 +124,7 @@ export function registerCrmRoutes(d: CrmDeps, _app?: Hono) {
 
   def("POST", "/api/registrations", perm("compliance", "create"), async (c) => {
     const b = await d.body(c, regSchema);
+    checkRegLinks(b);
     const id = newId();
     const t = nowIso();
     const u = d.user(c);
@@ -134,6 +141,7 @@ export function registerCrmRoutes(d: CrmDeps, _app?: Hono) {
 
   def("PATCH", "/api/registrations/:id", perm("compliance", "update"), async (c) => {
     const b = await d.body(c, regSchema.partial());
+    checkRegLinks(b);
     const id = c.req.param("id") ?? "";
     const before = db.prepare("SELECT * FROM registrations WHERE id = ? AND deleted_at IS NULL").get(id);
     if (!before) return c.json({ error: "not_found", message: "Not found." }, 404);
@@ -308,17 +316,36 @@ export function registerCrmRoutes(d: CrmDeps, _app?: Hono) {
   );
 
   // ---------- partner feed, mentions and handoffs ----------
+  // Each feed entity is shown only to roles that may read it (no compliance or research text for staff).
+  const FEED_RESOURCE: Record<string, Parameters<typeof can>[1]> = {
+    parties: "parties",
+    contacts: "parties",
+    interactions: "interactions",
+    visits: "interactions",
+    comments: "interactions",
+    tasks: "tasks",
+    screenings: "screenings",
+    sdn_imports: "screenings",
+    registrations: "compliance",
+    advisor_confirmations: "compliance",
+    research_leads: "research",
+  };
+
   def("GET", "/api/feed", perm("interactions", "read"), (c) => {
     const u = d.user(c);
     const since = c.req.query("since") ?? new Date(Date.now() - 7 * 86_400_000).toISOString();
+    const visible = Object.entries(FEED_RESOURCE)
+      .filter(([, res]) => can(u.role, res, "read"))
+      .map(([e]) => e);
+    if (!visible.length) return c.json({ items: [] });
     const rows = db
       .prepare(
         `SELECT a.seq, a.at, a.action, a.entity, a.entity_id, a.after_json, u.display_name AS who
          FROM audit_log a JOIN users u ON u.id = a.user_id
-         WHERE a.user_id != ? AND a.at > ? AND a.entity IN ('parties','contacts','interactions','visits','tasks','comments','screenings','registrations','advisor_confirmations','research_leads','sdn_imports')
+         WHERE a.user_id != ? AND a.at > ? AND a.entity IN (${visible.map(() => "?").join(",")})
          ORDER BY a.seq DESC LIMIT 100`,
       )
-      .all(u.id, since) as { seq: number; at: string; action: string; entity: string; entity_id: string | null; after_json: string | null; who: string }[];
+      .all(u.id, since, ...visible) as { seq: number; at: string; action: string; entity: string; entity_id: string | null; after_json: string | null; who: string }[];
     const label = (r: (typeof rows)[number]): { text: string | null; partyId: string | null } => {
       const after = r.after_json ? (JSON.parse(r.after_json) as Record<string, unknown>) : {};
       if (r.entity === "parties") {
@@ -335,6 +362,8 @@ export function registerCrmRoutes(d: CrmDeps, _app?: Hono) {
 
   def("GET", "/api/inbox", { kind: "self" }, (c) => {
     const u = d.user(c);
+    // Comments are business records: roles that cannot read them (advisor, accountant) get nothing.
+    if (!can(u.role, "interactions", "read")) return c.json({ items: [] });
     const rows = db
       .prepare(
         `SELECT c.id, c.record_table, c.record_id, c.body, c.is_handoff, c.created_at, us.display_name AS author,
@@ -350,7 +379,11 @@ export function registerCrmRoutes(d: CrmDeps, _app?: Hono) {
   def("POST", "/api/comments/:id/read", { kind: "self" }, (c) => {
     const u = d.user(c);
     const id = c.req.param("id") ?? "";
-    if (!db.prepare("SELECT 1 FROM comments WHERE id = ?").get(id)) return c.json({ error: "not_found", message: "Not found." }, 404);
+    const cm = db.prepare("SELECT created_by, is_handoff, mentions FROM comments WHERE id = ? AND deleted_at IS NULL").get(id) as
+      | { created_by: string; is_handoff: number; mentions: string }
+      | undefined;
+    const recipient = cm && cm.created_by !== u.id && can(u.role, "interactions", "read") && (cm.is_handoff === 1 || (JSON.parse(cm.mentions) as string[]).includes(u.id));
+    if (!recipient) return c.json({ error: "not_found", message: "Not found." }, 404);
     db.prepare("INSERT OR IGNORE INTO comment_reads (comment_id, user_id, read_at) VALUES (?,?,?)").run(id, u.id, nowIso());
     return c.json({ ok: true });
   });
@@ -359,8 +392,11 @@ export function registerCrmRoutes(d: CrmDeps, _app?: Hono) {
     const ids = (c.req.query("ids") ?? "").split(",").filter(Boolean).slice(0, 200);
     if (!ids.length) return c.json({ reads: [] });
     const rows = db
-      .prepare(`SELECT r.comment_id, r.read_at, u.display_name AS reader FROM comment_reads r JOIN users u ON u.id = r.user_id WHERE r.comment_id IN (${ids.map(() => "?").join(",")})`)
-      .all(...ids);
+      .prepare(
+        `SELECT r.comment_id, r.read_at, u.display_name AS reader FROM comment_reads r JOIN users u ON u.id = r.user_id JOIN comments cm ON cm.id = r.comment_id
+         WHERE cm.created_by = ? AND r.comment_id IN (${ids.map(() => "?").join(",")})`,
+      )
+      .all(d.user(c).id, ...ids);
     return c.json({ reads: rows });
   });
 }

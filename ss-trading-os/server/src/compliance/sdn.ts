@@ -4,8 +4,8 @@ import { writeAudit } from "../audit.js";
 import { newId } from "../lib/ids.js";
 import { addMs, nowIso } from "../lib/time.js";
 import { sha256 } from "../lib/crypto.js";
-import { nextSeq } from "../sync/service.js";
-import { findCandidates, idfWeights, nameTokens, nameVariants, parseOfacCsv, type ListName, type Weight } from "../../../shared/screening.js";
+import { nextSeq, partyScreeningStatus } from "../sync/service.js";
+import { findCandidates, idfWeights, nameTokens, nameVariants, parseOfacCsv, type ListName, type WeightFn } from "../../../shared/screening.js";
 
 export const OFAC_BASE = "https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports";
 export const OFAC_SEARCH_URL = "https://sanctionssearch.ofac.treas.gov/";
@@ -33,6 +33,17 @@ export interface SdnImportRow {
   imported_by: string | null;
 }
 
+/** When the list was last confirmed current (new or unchanged). Staleness is measured from here. */
+function markChecked(db: DB): void {
+  const t = nowIso();
+  db.prepare("INSERT INTO settings (key, value_json, updated_at) VALUES ('sdn.last_checked', ?, ?) ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at").run(JSON.stringify(t), t);
+}
+
+export function lastChecked(db: DB): string | null {
+  const r = db.prepare("SELECT value_json FROM settings WHERE key = 'sdn.last_checked'").get() as { value_json: string } | undefined;
+  return r ? (JSON.parse(r.value_json) as string) : null;
+}
+
 export function latestImport(db: DB): SdnImportRow | undefined {
   return db.prepare("SELECT * FROM sdn_imports ORDER BY imported_at DESC LIMIT 1").get() as SdnImportRow | undefined;
 }
@@ -47,7 +58,10 @@ export function importSdn(
 ): { import: SdnImportRow; unchanged: boolean } {
   const hash = sha256(input.sdnCsv + "\n--alt--\n" + input.altCsv);
   const prev = latestImport(db);
-  if (prev && prev.file_hash === hash) return { import: prev, unchanged: true };
+  if (prev && prev.file_hash === hash) {
+    markChecked(db);
+    return { import: prev, unchanged: true };
+  }
 
   const sdnRows = parseOfacCsv(input.sdnCsv);
   const altRows = parseOfacCsv(input.altCsv);
@@ -59,6 +73,14 @@ export function importSdn(
     primary.set(ent, { name: r[1], type: r[2] ?? null, programs: r[3] ?? null });
   }
   if (primary.size < 1000) throw new ComplianceError("sdn_bad_format", "SDN file format not recognised (expected OFAC SDN.CSV).");
+  const badTypes = [...primary.values()].filter((p) => p.type !== null && !["individual", "vessel", "aircraft"].includes(p.type)).length;
+  if (badTypes > primary.size * 0.01) throw new ComplianceError("sdn_bad_format", "SDN file has unexpected entity types. Is it really SDN.CSV?");
+  // Aliases matter for matching: refuse an empty or wrong ALT file instead of silently losing them.
+  const altMapped = altRows.filter((r) => primary.has(Number(r[0])) && r[3] && ["aka", "fka", "nka"].includes((r[2] ?? "").toLowerCase())).length;
+  if (altRows.length < primary.size * 0.3 || altMapped < altRows.length * 0.9)
+    throw new ComplianceError("alt_bad_format", "ALT.CSV is missing, too small or not the OFAC alias file. Upload SDN.CSV and ALT.CSV from the same OFAC publication.");
+  if (input.publishDate && prev?.publish_date && input.publishDate < prev.publish_date)
+    throw new ComplianceError("sdn_older", `This list (${input.publishDate}) is older than the current one (${prev.publish_date}).`, 409);
 
   const id = newId();
   const t = nowIso();
@@ -102,6 +124,7 @@ export function importSdn(
     writeAudit(db, { userId: input.userId, action: "sdn.import", entity: "sdn_imports", entityId: id, after: { source: input.source, publishDate: input.publishDate, entries: primary.size, names } });
   })();
   listCache.clear();
+  markChecked(db);
   return { import: latestImport(db)!, unchanged: false };
 }
 
@@ -123,9 +146,9 @@ export async function fetchFromOfac(fetchImpl: typeof fetch = fetch): Promise<{ 
   return { sdnCsv: sdn.text, altCsv: alt.text, source: `${OFAC_BASE}/SDN.CSV`, publishDate: m ? m[1]! : null };
 }
 
-const listCache = new Map<string, { list: ListName[]; weight: Weight }>();
+const listCache = new Map<string, { list: ListName[]; weight: WeightFn }>();
 
-function loadList(db: DB, importId: string): { list: ListName[]; weight: Weight } {
+function loadList(db: DB, importId: string): { list: ListName[]; weight: WeightFn } {
   const cached = listCache.get(importId);
   if (cached) return cached;
   const rows = db.prepare("SELECT ent_num, name, kind, sdn_type, programs, tokens FROM sdn_names WHERE import_id = ?").all(importId) as {
@@ -149,7 +172,11 @@ export function screeningQueries(db: DB, partyId: string): string[] {
     | undefined;
   if (!p) throw new ComplianceError("not_found", "Party not found.", 404);
   const contacts = db.prepare("SELECT name, name_ar FROM contacts WHERE party_id = ? AND deleted_at IS NULL").all(partyId) as { name: string; name_ar: string | null }[];
-  const all = [p.legal_name, p.trade_name, p.name_ar, ...contacts.flatMap((c) => [c.name, c.name_ar])];
+  // Earlier names too: a rename must never hide a name that was on record before.
+  const earlier = (db.prepare("SELECT query_used FROM screenings WHERE party_id = ? AND deleted_at IS NULL").all(partyId) as { query_used: string }[]).flatMap(
+    (r) => JSON.parse(r.query_used) as string[],
+  );
+  const all = [p.legal_name, p.trade_name, p.name_ar, ...contacts.flatMap((c) => [c.name, c.name_ar]), ...earlier];
   return [...new Set(all.filter((x): x is string => Boolean(x && x.trim())).map((x) => x.trim()))];
 }
 
@@ -214,7 +241,7 @@ export function partiesNeedingScreening(db: DB): { id: string; legal_name: strin
       )
       .all() as { id: string; legal_name: string; next_due: string | null }[]
   )
-    .filter((p) => !p.next_due || p.next_due <= t)
+    .filter((p) => (!p.next_due || p.next_due <= t) && partyScreeningStatus(db, p.id) !== "blocked")
     .map((p) => ({ id: p.id, legal_name: p.legal_name, status: p.next_due ? ("due" as const) : ("unscreened" as const) }));
 }
 
@@ -222,8 +249,8 @@ export function complianceAlerts(db: DB): { code: string; message: string; sever
   const out: { code: string; message: string; severity: "warn" | "danger"; params?: Record<string, string> }[] = [];
   const imp = latestImport(db);
   if (!imp) out.push({ code: "sdn_missing", message: "No OFAC list imported yet.", severity: "danger" });
-  else if (Date.parse(imp.imported_at) < Date.now() - LIST_MAX_AGE_DAYS * 86_400_000)
-    out.push({ code: "sdn_stale", message: "The OFAC list is more than 14 days old.", severity: "warn", params: { date: imp.imported_at.slice(0, 10) } });
+  else if (Date.parse(lastChecked(db) ?? imp.imported_at) < Date.now() - LIST_MAX_AGE_DAYS * 86_400_000)
+    out.push({ code: "sdn_stale", message: "The OFAC list is more than 14 days old.", severity: "warn", params: { date: (lastChecked(db) ?? imp.imported_at).slice(0, 10) } });
   const lastError = db.prepare("SELECT value_json FROM settings WHERE key = 'sdn.last_error'").get() as { value_json: string } | undefined;
   if (lastError) {
     const e = JSON.parse(lastError.value_json) as { at: string; message: string } | null;
@@ -245,8 +272,8 @@ export function complianceAlerts(db: DB): { code: string; message: string; sever
 /** Weekly: download a fresh list when the current one is older than 7 days. Failures are kept as an alert. */
 export function startSdnScheduler(db: DB, log: (m: string) => void, fetchImpl: typeof fetch = fetch): () => void {
   const tick = async () => {
-    const imp = latestImport(db);
-    if (imp && Date.parse(imp.imported_at) > Date.now() - 7 * 86_400_000) return;
+    const checked = lastChecked(db);
+    if (checked && Date.parse(checked) > Date.now() - 7 * 86_400_000) return;
     try {
       const f = await fetchFromOfac(fetchImpl);
       const r = importSdn(db, { ...f, userId: null });
