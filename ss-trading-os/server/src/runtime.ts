@@ -9,7 +9,7 @@ export function log(level: "info" | "warn" | "error", msg: string, extra: Record
 
 /** Shared start up for the server and CLI tools: config, database, integrity check, safe migrations. */
 export async function bootstrap(): Promise<{ cfg: Config; db: DB }> {
-  loadDotEnv();
+  loadDotEnv(process.env.SSTOS_ENV_FILE ?? ".env");
   const cfg = loadConfig();
   const db = openDatabase(cfg.dbPath);
   const pending = pendingMigrations(db);

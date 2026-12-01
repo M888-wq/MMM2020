@@ -7,9 +7,10 @@ Target: $0 per month. Checked 2026-12-01. Every line must be re-checked before a
 | Marc's laptop | Existing | $0 | Electricity and wear; must stay on during work hours | Small VPS or managed hosting, see MIGRATION_TO_CLOUD (later) |
 | Open source libraries | MIT and Apache-2.0 (see TOOLING.md) | $0 | License changes on upgrade | n/a |
 | Cloudflare Tunnel + Access | Zero Trust Free, up to 50 users ([source](https://www.cloudflare.com/plans/sase-zero-trust.md)) | $0 | Needs a domain for a stable hostname; business use wording in the Self-Serve Subscription Agreement still to be read; Syria availability to be tested | Paid seats per user (check current price) |
+| mkcert (local HTTPS on the LAN) | Open source tool | $0 | none | n/a |
 | Domain name | Not bought | $0 now; about $10 to $15 per year if Option A in ADR-005 (ASSUMPTION, check registrar before buying) | **Only expected cash cost. Needs Marc's decision.** | n/a |
 | Tailscale | Not used | $0 | Personal plan is for non-commercial use only ([source](https://tailscale.com/pricing?plan=personal)) | n/a |
-| GitHub private repo and Actions | Existing account | $0 | Private repo Actions minutes are capped on free accounts (check current monthly allowance); keep CI lean | Self hosted runner on the laptop |
+| GitHub private repo and Actions | Existing account | $0 | Private repo Actions minutes are capped on free accounts (check the current monthly allowance before relying on it). The workflow runs only when `ss-trading-os/` changes; one run is mostly install, tests and a headless browser (ASSUMPTION: a few minutes, measure on the first run) | Self hosted runner on the laptop |
 | OFAC SDN data | Public download | $0 | URL and format can change | n/a |
 | Map tiles (OpenStreetMap) | Public tiles under the OSM tile usage policy | $0 | Heavy use not allowed; cache only what we view; reachability from Syria to be tested | Self hosted tiles or a paid provider |
 | Cloud backup copy | An account the partners already own | $0 | Storage cap and terms for business files to be checked | Paid storage tier |

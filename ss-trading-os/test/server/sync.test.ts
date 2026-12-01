@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, beforeEach } from "vitest";
 import { createApp } from "../../server/src/app.js";
 import { newId } from "../../server/src/lib/ids.js";
-import { Client, onboard, testCfg, testDb } from "../helpers.js";
+import { onboard, testCfg, testDb } from "../helpers.js";
 
 let env: ReturnType<typeof testDb>;
 let app: ReturnType<typeof createApp>["app"];

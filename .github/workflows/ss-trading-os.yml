@@ -1,0 +1,41 @@
+name: ss-trading-os
+
+on:
+  push:
+    paths: ["ss-trading-os/**", ".github/workflows/ss-trading-os.yml"]
+  pull_request:
+    paths: ["ss-trading-os/**", ".github/workflows/ss-trading-os.yml"]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: ss-trading-os
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ss-trading-os/package-lock.json
+      - run: npm ci
+      - name: Type check
+        run: npm run typecheck
+      - name: Lint and dash rule
+        run: npm run lint
+      - name: Unit and integration tests
+        run: npm test
+      - name: Dependency audit (runtime dependencies, high and critical)
+        run: npm audit --omit=dev --audit-level=high
+      - name: Build
+        run: npm run build
+      - name: Install Chromium for end to end tests
+        run: npx playwright install --with-deps chromium
+      - name: End to end tests (mobile viewport, Arabic and English, offline)
+        run: npm run test:e2e

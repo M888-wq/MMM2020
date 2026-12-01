@@ -146,7 +146,7 @@ export async function restoreArchive(file: string, identity: string, targetDir: 
 export interface BackupStatus {
   lastSnapshot: { at: string; status: string } | null;
   archives: { destination: string; lastOkAt: string | null; lastStatus: string; lastError: string | null }[];
-  alerts: { code: string; message: string }[];
+  alerts: { code: string; message: string; params?: Record<string, string> }[];
 }
 
 export function backupStatus(db: DB, cfg: Pick<BackupConfig, "backupDirs" | "backupRecipients">): BackupStatus {
@@ -169,9 +169,10 @@ export function backupStatus(db: DB, cfg: Pick<BackupConfig, "backupDirs" | "bac
     const lastOk = db.prepare("SELECT started_at AS at FROM backup_runs WHERE kind='archive' AND destination = ? AND status='ok' ORDER BY started_at DESC LIMIT 1").get(destination) as
       | { at: string }
       | undefined;
-    if (last?.status === "failed") alerts.push({ code: "archive_failed", message: `Backup to ${destination} failed: ${last.error ?? "unknown error"}` });
+    if (last?.status === "failed")
+      alerts.push({ code: "archive_failed", message: `Backup to ${destination} failed: ${last.error ?? "unknown error"}`, params: { destination, error: last.error ?? "" } });
     else if (!lastOk || now - Date.parse(lastOk.at) > ARCHIVE_MAX_AGE_MS)
-      alerts.push({ code: "archive_stale", message: `No successful backup to ${destination} in the last 26 hours.` });
+      alerts.push({ code: "archive_stale", message: `No successful backup to ${destination} in the last 26 hours.`, params: { destination } });
     return { destination, lastOkAt: lastOk?.at ?? null, lastStatus: last?.status ?? "never", lastError: last?.error ?? null };
   });
   return { lastSnapshot: snap ?? null, archives, alerts };

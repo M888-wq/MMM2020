@@ -275,7 +275,7 @@ export function createApp(deps: AppDeps) {
 
   def("GET", "/api/alerts", { kind: "self" }, (c) => {
     const s = session(c);
-    const alerts: { code: string; message: string; severity: "warn" | "danger" }[] = [];
+    const alerts: { code: string; message: string; severity: "warn" | "danger"; params?: Record<string, string> }[] = [];
     if (can(s.user.role, "backups", "read")) {
       for (const a of backupStatus(db, cfg).alerts) alerts.push({ ...a, severity: a.code.endsWith("failed") ? "danger" : "warn" });
     }
@@ -284,7 +284,7 @@ export function createApp(deps: AppDeps) {
   });
 
   def("GET", "/api/health", { kind: "perm", resource: "health", action: "read" }, (c) => {
-    let disk: { freeBytes: number; totalBytes: number } | null = null;
+    let disk: { freeBytes: number; totalBytes: number } | null;
     try {
       const st = statfsSync(cfg.dataDir);
       disk = { freeBytes: st.bavail * st.bsize, totalBytes: st.blocks * st.bsize };

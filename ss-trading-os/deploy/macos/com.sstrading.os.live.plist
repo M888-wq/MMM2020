@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- launchd daemon for the live instance. Install: see docs/LAPTOP_SETUP.md section "macOS". -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.sstrading.os.live</string>
+  <key>UserName</key><string>sstos</string>
+  <key>WorkingDirectory</key><string>/Users/Shared/ss-trading-os/app</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/local/bin/node</string>
+    <string>dist/server/main.js</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>SSTOS_ENV_FILE</key><string>/Users/Shared/ss-trading-os/env/live.env</string>
+    <key>NODE_ENV</key><string>production</string>
+  </dict>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>StandardOutPath</key><string>/Users/Shared/ss-trading-os/logs/live.log</string>
+  <key>StandardErrorPath</key><string>/Users/Shared/ss-trading-os/logs/live.log</string>
+</dict>
+</plist>

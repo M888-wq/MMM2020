@@ -56,6 +56,22 @@ Taken on 2026-12-01 in a Claude Code cloud session. This session has hundreds of
 | @playwright/test | 1.65.2 | Apache-2.0 |
 | @modelcontextprotocol/sdk | 1.32.2 | MIT |
 | @anthropic-ai/sdk | 1.16.0 | Apache-2.0 (API mode only, off) |
-| typescript | 7.0.2 | Apache-2.0 (compatibility to confirm, ADR-001) |
-| age (CLI, backups) | to check | BSD-3-Clause (to confirm) |
-| Fonts: Space Grotesk, IBM Plex Sans, IBM Plex Sans Arabic, IBM Plex Mono | to check | SIL Open Font License (to confirm), self hosted |
+| typescript | 6.0.3 (pinned; 7.x not yet supported by typescript-eslint, ADR-001) | Apache-2.0 |
+| age-encryption (backups, replaces the age CLI) | 0.3.1 | BSD-3-Clause |
+| @hono/node-server | 2.1.11 | MIT |
+| wouter (routing) | 3.13.0 | Unlicense |
+| qrcode (2FA QR code) | 1.5.4 | MIT |
+| tar (backup archives) | 8.0.4 | BlueOak-1.0.0 (permissive) |
+| uuid | 14.0.3 | MIT |
+| tsx, esbuild (dev and build) | 4.23.15, 0.28.2 | MIT |
+| eslint, typescript-eslint | 10.16.0, 8.74.0 | MIT |
+| fake-indexeddb (tests) | 6.2.8 | Apache-2.0 |
+| @axe-core/playwright (accessibility tests) | 4.14.1 | MPL-2.0 (test only, not shipped) |
+| Fonts via @fontsource: Space Grotesk, IBM Plex Sans, IBM Plex Sans Arabic, IBM Plex Mono | 5.3.0 | SIL OFL 1.1, self hosted |
+| mkcert (LAN HTTPS, installed on the laptop, not a dependency) | check current release | BSD-3-Clause |
+
+## Milestone 0 notes
+
+- Drizzle ORM is deferred to Lean task L.12 (ADR-004 amendment); not installed.
+- The design review used the `/design` page, automated axe checks and screenshots instead of Figma (the Figma connector could not connect from this session).
+- A hook flagged the icon component as a data visualization; it is an icon set, so the visualization review does not apply yet. It will apply to the charts in later milestones.

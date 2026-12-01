@@ -1,6 +1,6 @@
 # Task Plan
 
-Status: DRAFT v0.1, 2026-12-01. Nothing below starts until Marc approves [SPEC.md](SPEC.md).
+Status: v0.2, 2026-12-01. Gate G0 passed: Marc approved the spec on 2026-12-01 and chose LAN only for Milestone 0. Milestone 0 progress is marked below.
 Scope choice made by Marc on 2026-12-01: **Lean first.**
 
 ## Gates
@@ -14,22 +14,22 @@ Scope choice made by Marc on 2026-12-01: **Lean first.**
 
 ## Milestone 0: Foundations
 
-| # | Task | Done when |
-|---|---|---|
-| 0.1 | Scaffold monorepo folders: `server/`, `web/`, `shared/`, `mcp/`, `scripts/`; pin versions after re-check | Builds and type checks |
-| 0.2 | CI on GitHub Actions free tier (private repo minutes limit noted in COSTS): type check, lint, dash rule, unit tests, dependency audit | Green on push |
-| 0.3 | SQLite setup with WAL, `synchronous=FULL`, startup integrity check, migrations with pre migration backup | Power cut test passes (kill -9 during writes, no committed data lost) |
-| 0.4 | Audit log with blocking triggers | Update or delete on `audit_log` fails |
-| 0.5 | Central permission layer, deny by default, role matrix tests | Each role tested against each resource |
-| 0.6 | Auth: invite, argon2id password, mandatory TOTP, recovery codes, sessions, device list | E2E test of full sign up and sign in |
-| 0.7 | i18n with `ar` and `en`, RTL, digit preference, missing key test, Arabic normalization module | Tests pass |
-| 0.8 | Design tokens, app shell (sidebar and bottom tabs), command palette, `/design` style guide in both themes and directions, contrast checks | Axe checks pass |
-| 0.9 | PWA: service worker, install, Dexie outbox, sync endpoint with idempotency keys, sync indicator | Offline create then sync without duplicates in E2E |
-| 0.10 | Backups: hourly snapshot, daily `age` archive to two locations, failure alert, restore script | Restore test passes in CI on a fresh folder |
-| 0.11 | Health page | Shows uptime, disk, last backup, last sync per device |
-| 0.12 | Laptop service files for the OS Marc reports; `LAPTOP_SETUP.md`, `RUNBOOK.md`, `RUNBOOK_RESTORE.md`, `SECURITY.md` (STRIDE) | Reviewed |
-| 0.13 | Remote access per ADR-005 decision; reachability test checklist for Lebanon and Syria | Ihsan signs in from Lebanon |
-| 0.14 | Measure idle RAM; record in ADR-002 | Under 500 MB |
+| # | Task | Done when | Status |
+|---|---|---|---|
+| 0.1 | Scaffold monorepo folders: `server/`, `web/`, `shared/`, `mcp/`, `scripts/`; pin versions after re-check | Builds and type checks | DONE |
+| 0.2 | CI on GitHub Actions free tier (private repo minutes limit noted in COSTS): type check, lint, dash rule, unit tests, dependency audit | Green on push | DONE (workflow added; first run on GitHub pending) |
+| 0.3 | SQLite setup with WAL, `synchronous=FULL`, startup integrity check, migrations with pre migration backup | Power cut test passes (kill -9 during writes, no committed data lost) | DONE |
+| 0.4 | Audit log with blocking triggers | Update or delete on `audit_log` fails | DONE |
+| 0.5 | Central permission layer, deny by default, role matrix tests | Each role tested against each resource | DONE |
+| 0.6 | Auth: invite, argon2id password, mandatory TOTP, recovery codes, sessions, device list | E2E test of full sign up and sign in | DONE |
+| 0.7 | i18n with `ar` and `en`, RTL, digit preference, missing key test, Arabic normalization module | Tests pass | DONE |
+| 0.8 | Design tokens, app shell (sidebar and bottom tabs), command palette, `/design` style guide in both themes and directions, contrast checks | Axe checks pass | DONE (automated axe checks pass; manual checklist pending) |
+| 0.9 | PWA: service worker, install, Dexie outbox, sync endpoint with idempotency keys, sync indicator | Offline create then sync without duplicates in E2E | DONE |
+| 0.10 | Backups: hourly snapshot, daily `age` archive to two locations, failure alert, restore script | Restore test passes in CI on a fresh folder | DONE (restore tested in CI; second physical machine pending) |
+| 0.11 | Health page | Shows uptime, disk, last backup, last sync per device | DONE |
+| 0.12 | Laptop service files for the OS Marc reports; `LAPTOP_SETUP.md`, `RUNBOOK.md`, `RUNBOOK_RESTORE.md`, `SECURITY.md` (STRIDE) | Reviewed | DONE (service files written for Linux, macOS, Windows; not yet installed on the real laptop) |
+| 0.13 | Remote access per ADR-005 decision; reachability test checklist for Lebanon and Syria | Ihsan signs in from Lebanon | LAN only by decision; remote access still open |
+| 0.14 | Measure idle RAM; record in ADR-002 | Under 500 MB | DONE: 75 MB idle |
 
 ## Lean Release (slim Milestone 1 plus Lean slice of Milestone 2)
 

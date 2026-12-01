@@ -52,7 +52,7 @@ export class Client {
       if (m) this.cookie = m[1] ? `sstos_session=${m[1]}` : "";
     }
     const text = await res.text();
-    let json: any = null;
+    let json: any;
     try { json = JSON.parse(text); } catch { json = text; }
     return { status: res.status, json };
   }

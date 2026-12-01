@@ -1,0 +1,100 @@
+/*
+ * Design tokens (SPEC 6.1). Three layers:
+ *   primitives  (--p-*)  raw palette values, never used directly by components
+ *   semantic    (--c-*)  meaning: background, text, primary, warn, ok, danger
+ *   component   (--btn-*, --field-*, ...) defined in base.css from semantic tokens
+ * Contrast pairs are checked by test/web/contrast.test.ts for WCAG 2.2 AA in both themes.
+ */
+:root {
+  /* primitives */
+  --p-ink-950: #0b0f14;
+  --p-ink-900: #121821;
+  --p-ink-850: #19212c;
+  --p-ink-700: #2b3647;
+  --p-ink-300: #9aa8b8;
+  --p-ink-100: #e6edf3;
+  --p-paper-50: #f7f9fb;
+  --p-paper-0: #ffffff;
+  --p-paper-200: #d5dde6;
+  --p-slate-600: #475569;
+  --p-slate-900: #0b1220;
+  --p-cyan-400: #22d3ee;
+  --p-cyan-950: #04212a;
+  --p-cyan-700: #0e7490;
+  --p-amber-400: #f5b544;
+  --p-amber-700: #b45309;
+  --p-green-400: #34d399;
+  --p-green-700: #047857;
+  --p-red-400: #f87171;
+  --p-red-700: #b91c1c;
+
+  /* type */
+  --font-display: "Space Grotesk", "IBM Plex Sans Arabic", system-ui, sans-serif;
+  --font-ui: "IBM Plex Sans", "IBM Plex Sans Arabic", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --fs-xs: 0.75rem;
+  --fs-sm: 0.875rem;
+  --fs-md: 1rem;
+  --fs-lg: 1.25rem;
+  --fs-xl: 1.625rem;
+  --fs-2xl: 2.125rem;
+
+  /* space and shape */
+  --sp-1: 0.25rem;
+  --sp-2: 0.5rem;
+  --sp-3: 0.75rem;
+  --sp-4: 1rem;
+  --sp-5: 1.5rem;
+  --sp-6: 2rem;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --tap: 44px;
+  --sidebar-w: 248px;
+  --bottombar-h: 64px;
+
+  /* motion */
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --dur-fast: 120ms;
+  --dur: 180ms;
+}
+
+:root,
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --c-bg: var(--p-ink-950);
+  --c-surface: var(--p-ink-900);
+  --c-surface-2: var(--p-ink-850);
+  --c-border: var(--p-ink-700);
+  --c-text: var(--p-ink-100);
+  --c-text-muted: var(--p-ink-300);
+  --c-primary: var(--p-cyan-400);
+  --c-on-primary: var(--p-cyan-950);
+  --c-warn: var(--p-amber-400);
+  --c-ok: var(--p-green-400);
+  --c-danger: var(--p-red-400);
+  --c-focus: var(--p-cyan-400);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --c-bg: var(--p-paper-50);
+  --c-surface: var(--p-paper-0);
+  --c-surface-2: #eef2f6;
+  --c-border: var(--p-paper-200);
+  --c-text: var(--p-slate-900);
+  --c-text-muted: var(--p-slate-600);
+  --c-primary: var(--p-cyan-700);
+  --c-on-primary: var(--p-paper-0);
+  --c-warn: var(--p-amber-700);
+  --c-ok: var(--p-green-700);
+  --c-danger: var(--p-red-700);
+  --c-focus: var(--p-cyan-700);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: 0ms;
+    --dur: 0ms;
+  }
+}

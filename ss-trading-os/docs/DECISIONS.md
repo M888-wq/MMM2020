@@ -1,29 +1,31 @@
 # Architecture Decision Records
 
-Each ADR states the decision, why, what was checked and when, and what would make us revisit it. Status values: PROPOSED (waiting for Marc), ACCEPTED, SUPERSEDED.
+Each ADR states the decision, why, what was checked and when, and what would make us revisit it. Status values: PROPOSED (waiting for Marc), ACCEPTED, SUPERSEDED. Marc approved the spec on 2026-12-01 ("Approved, start Milestone 0 on LAN only"), so the ADRs below are ACCEPTED unless marked otherwise.
 Versions below were read from the npm registry on 2026-12-01 and must be re-checked when the project is scaffolded.
 
 ---
 
 ## ADR-001: TypeScript everywhere, one repository folder
 
-- **Status:** PROPOSED
+- **Status:** ACCEPTED, amended 2026-12-01
 - **Decision:** TypeScript for server, client, MCP server and scripts. Code lives in `ss-trading-os/` inside `M888-wq/MMM2020` on branch `claude/ss-trading-os` until Marc moves it to a dedicated private repo.
 - **Why:** one language for two partners and future contractors; shared types for money and sync contracts.
 - **Checked 2026-12-01:** `typescript` latest is 7.0.2 (Apache-2.0). Version 7 is a major release. At scaffold time we confirm that the linter, Drizzle and Vite toolchain work with it; if not, we pin the newest 6.x or 5.x line that does and record it here.
-- **Revisit if:** toolchain incompatibility.
+- **Amendment 2026-12-01:** pinned **TypeScript 6.0.3**, not 7.0.2. Reason: `typescript-eslint` 8.74.0 (the linter that also enforces the dash rule) requires TypeScript below 6.1 (peer dependency `>=4.8.4 <6.1.0`, read from npm on 2026-12-01).
+- **Revisit if:** typescript-eslint supports TypeScript 7.
 
 ## ADR-002: Server framework is Hono on Node.js, not Next.js
 
-- **Status:** PROPOSED
+- **Status:** ACCEPTED
 - **Decision:** Hono 4.x API server on Node 22 LTS that also serves the static, prebuilt PWA. Client is a Vite + React single page app.
 - **Why:** the brief sets a 500 MB idle RAM budget on Marc's personal laptop. A small Hono process plus static files should use much less memory than a Next.js server with server rendering (ASSUMPTION; we measure both idle footprints in Milestone 0 and record the numbers here). Offline first apps get little benefit from server rendering because the client renders from IndexedDB anyway.
 - **Checked 2026-12-01:** `hono` 4.13.23 MIT; `next` 16.4.6 MIT; `vite` 8.4.0 MIT; `react` 19.3.1 MIT; Node available: 22.x.
-- **Revisit if:** measured Hono footprint is not meaningfully lower, or we move to managed hosting where Next.js features matter.
+- **Measured 2026-12-01:** the built Hono server used **75 MB RSS after 60 seconds idle** (Linux test container, Node 22, after serving the app shell). That is 15% of the 500 MB budget, so a Next.js comparison was not needed. Re-measure on Marc's laptop.
+- **Revisit if:** we move to managed hosting where Next.js features matter.
 
 ## ADR-003: Packaging on the laptop
 
-- **Status:** PROPOSED, blocked on laptop specs (SPEC Q1)
+- **Status:** ACCEPTED with the proposed default (native service). Laptop specs still unknown; service files for all three systems are in `deploy/`.
 - **Options:**
   1. Native service under a dedicated OS user (systemd on Linux, launchd on macOS, NSSM or Task Scheduler service on Windows). Lowest memory. Isolation by OS file permissions.
   2. Docker Compose. Stronger isolation and easy rebuild, but Docker Desktop on macOS and Windows runs a VM that commonly takes 1 GB or more of RAM by itself (ASSUMPTION, to be measured), which breaks the 500 MB budget.
@@ -32,15 +34,17 @@ Versions below were read from the npm registry on 2026-12-01 and must be re-chec
 
 ## ADR-004: Database is SQLite (WAL) through Drizzle ORM
 
-- **Status:** PROPOSED
+- **Status:** ACCEPTED, amended 2026-12-01
 - **Decision:** SQLite in WAL mode with `synchronous=FULL` for crash safety, `foreign_keys=ON`, `PRAGMA integrity_check` on startup, checkpoint on clean shutdown. Accessed through Drizzle ORM with `better-sqlite3`. Schema written so it also runs on PostgreSQL (UUID text keys, ISO 8601 UTC timestamps, integer money).
 - **Why:** zero cost, one file to back up, survives power cuts well when configured this way, and Drizzle supports both SQLite and Postgres so moving to the cloud later is a config change plus a tested migration script.
 - **Checked 2026-12-01:** `drizzle-orm` 0.45.4 Apache-2.0; `drizzle-kit` 0.31.11 MIT; `better-sqlite3` 13.2.0 MIT.
 - **Note:** `synchronous=FULL` costs some write speed; with two users this is irrelevant.
+- **Amendment 2026-12-01 (Drizzle deferred):** Milestone 0 uses plain prepared statements in small service modules, with hand written SQL migrations that each have a `.down.sql` file (versioned and reversible, as the brief requires). Reason: the Milestone 0 schema is small, and hand written migrations let us add the triggers that make the audit log append only. All SQL stays inside service modules and uses portable syntax. We revisit Drizzle at Lean task L.12 (ledger), where typed queries pay off. Postgres portability is unchanged.
+- **Power loss evidence:** `test/server/db.test.ts` kills a writer process with SIGKILL mid write; every acknowledged commit survives and the integrity check passes.
 
 ## ADR-005: Remote access for Ihsan
 
-- **Status:** PROPOSED, **needs a decision from Marc because the clean option is not $0**
+- **Status:** DECIDED FOR NOW 2026-12-01: **LAN only** (Marc: "start Milestone 0 on LAN only"). Remote access for Ihsan stays open; options A and B below still need Marc's choice before go live.
 - **What we checked on 2026-12-01:**
   - **Cloudflare Tunnel + Cloudflare Access:** Cloudflare lists a Zero Trust Free plan at $0 for up to 50 users, aimed at small teams ([pricing](https://www.cloudflare.com/plans/sase-zero-trust.md), [plans blog](https://blog.cloudflare.com/teams-plans)). A *named* tunnel with a stable hostname needs a domain on Cloudflare DNS ([tunnel docs](https://developers.cloudflare.com/tunnel/concepts/)). The free option without a domain, "Quick Tunnels" on `trycloudflare.com`, gives a random hostname that changes each time it starts, has no uptime guarantee, and is meant for testing ([quick tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/)). We still need to read Cloudflare's Self-Serve Subscription Agreement for business use wording, and Cloudflare's own sanctions policy toward Syria based users ([Cloudflare on sanctions](https://blog.cloudflare.com/the-challenges-of-sanctioning-the-internet)).
   - **Tailscale:** the Personal plan is free but described by Tailscale as only suitable for non-commercial use ([pricing](https://tailscale.com/pricing?plan=personal), [FAQ](https://tailscale.com/docs/reference/faq/pricing)). **Excluded** for this business, as the brief requires.
@@ -57,7 +61,7 @@ Versions below were read from the npm registry on 2026-12-01 and must be re-chec
 
 ## ADR-006: Offline first sync with an outbox and immutable money records
 
-- **Status:** PROPOSED
+- **Status:** ACCEPTED. Built for tasks in Milestone 0; tested with a lost response retry (`test/web/sync.test.ts`) and with a real browser offline, reload, reconnect run (`e2e/core.spec.ts`).
 - **Decision:**
   - Client stores its working set and an outbox in IndexedDB using Dexie 4.x. Every change is an operation with a client generated UUIDv7 record id and an idempotency key. The server records processed keys, so a retried sync never duplicates a sale or payment.
   - Simple fields (notes, tags, status) use last write wins by server receive time, with the overwritten value kept in the audit log.
@@ -80,7 +84,7 @@ Versions below were read from the npm registry on 2026-12-01 and must be re-chec
 
 ## ADR-009: Authentication
 
-- **Status:** PROPOSED
+- **Status:** ACCEPTED. Built in Milestone 0.
 - **Decision:** password hashing with argon2id (`@node-rs/argon2`, prebuilt binaries, no compiler needed on the laptop), mandatory TOTP 2FA (`otplib`), 10 one time recovery codes, server side sessions in SQLite with `HttpOnly`, `Secure`, `SameSite=Strict` cookies, invite links that expire. Passkeys (`@simplewebauthn/server`) added once a stable domain exists (ADR-005).
 - **Checked 2026-12-01:** `@node-rs/argon2` 2.2.2 MIT; `otplib` 13.6.0 MIT; `@simplewebauthn/server` 14.1.0 MIT.
 
@@ -104,7 +108,7 @@ Versions below were read from the npm registry on 2026-12-01 and must be re-chec
 
 ## ADR-013: Backups with `age` encryption, one key per partner
 
-- **Status:** PROPOSED
+- **Status:** ACCEPTED. Built in Milestone 0 with the `age-encryption` npm package 0.3.1 (BSD-3-Clause, TypeScript implementation of the age format, X25519 keys), so no separate `age` program is needed on the laptop. The `age` command line tool can also decrypt these files.
 - **Decision:** hourly local snapshots with SQLite's online backup API plus a copy of the documents folder; before every migration. Daily archive encrypted with `age` (open source) to **two recipients**: Marc's public key and Ihsan's public key. Either partner can restore with their own private key, no shared secret is stored anywhere near the backup. Copies go to (1) an external drive and (2) a cloud sync folder of an account the partners already own (to be chosen; its terms for business files must be checked).
 - **Test:** restore onto a second machine before launch, documented in `RUNBOOK_RESTORE.md`.
 
@@ -122,6 +126,19 @@ Versions below were read from the npm registry on 2026-12-01 and must be re-chec
 
 ## ADR-016: Testing stack
 
-- **Status:** PROPOSED
+- **Status:** ACCEPTED
 - **Decision:** Vitest for unit and integration tests, fast-check for property tests, Playwright for end to end tests in both languages on a mobile viewport and with network throttling and offline mode.
 - **Checked 2026-12-01:** `vitest` 5.1.2 MIT; `@playwright/test` 1.65.2 Apache-2.0.
+
+## ADR-017: Client side stack details
+
+- **Status:** ACCEPTED 2026-12-01
+- **Decision:** `wouter` 3.13.0 for routing (tiny, Unlicense), `i18next` with JSON files for Arabic and English including Arabic plural forms (zero, one, two, few, many, other), `@fontsource` packages for self hosted fonts (SIL OFL 1.1), importing only the Latin and Arabic subsets so the offline cache stays small (711 KB total precache). The service worker caches only the app shell; business data offline lives in IndexedDB, never in the HTTP cache.
+- **Updates:** a new app version waits for the user to accept a reload, so a half filled form is never lost.
+
+## ADR-018: HTTPS on the LAN with a local certificate authority
+
+- **Status:** ACCEPTED 2026-12-01
+- **Why:** browsers only allow service workers (offline app, install to home screen) on HTTPS or on `localhost`. A LAN address like `http://192.168.1.20` would not work offline on phones.
+- **Decision:** `mkcert` creates a local certificate authority and a certificate for the laptop's fixed LAN address. The root certificate is installed on each partner's phone (LAPTOP_SETUP.md section 6). The server reads `SSTOS_TLS_CERT` and `SSTOS_TLS_KEY`.
+- **Risk:** the root key on the laptop must stay private (SECURITY.md).

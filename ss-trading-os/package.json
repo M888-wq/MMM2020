@@ -17,11 +17,12 @@
     "lint": "eslint . && node scripts/check-dashes.mjs",
     "test": "vitest run",
     "test:e2e": "playwright test --config e2e/playwright.config.ts",
-    "invite": "tsx server/src/cli/invite.ts",
-    "backup:keygen": "tsx server/src/cli/backup-keygen.ts",
-    "backup:now": "tsx server/src/cli/backup-now.ts",
-    "restore": "tsx server/src/cli/restore.ts",
-    "migrate": "tsx server/src/cli/migrate.ts"
+    "invite": "node dist/server/cli/invite.js",
+    "backup:keygen": "node dist/server/cli/backup-keygen.js",
+    "backup:now": "node dist/server/cli/backup-now.js",
+    "restore": "node dist/server/cli/restore.js",
+    "migrate": "node dist/server/cli/migrate.js",
+    "dev:invite": "tsx server/src/cli/invite.ts"
   },
   "dependencies": {
     "@hono/node-server": "2.1.11",

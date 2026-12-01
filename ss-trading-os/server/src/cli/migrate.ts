@@ -9,7 +9,7 @@ import { bootstrap } from "../runtime.js";
 
 const { values } = parseArgs({ options: { down: { type: "string" } } });
 if (values.down) {
-  loadDotEnv();
+  loadDotEnv(process.env.SSTOS_ENV_FILE ?? ".env");
   const cfg = loadConfig();
   const db = openDatabase(cfg.dbPath);
   console.log("Backup before rollback:", await snapshot(db, cfg, "pre_migration"));
