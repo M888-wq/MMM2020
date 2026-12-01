@@ -1,0 +1,127 @@
+# Architecture Decision Records
+
+Each ADR states the decision, why, what was checked and when, and what would make us revisit it. Status values: PROPOSED (waiting for Marc), ACCEPTED, SUPERSEDED.
+Versions below were read from the npm registry on 2026-12-01 and must be re-checked when the project is scaffolded.
+
+---
+
+## ADR-001: TypeScript everywhere, one repository folder
+
+- **Status:** PROPOSED
+- **Decision:** TypeScript for server, client, MCP server and scripts. Code lives in `ss-trading-os/` inside `M888-wq/MMM2020` on branch `claude/ss-trading-os` until Marc moves it to a dedicated private repo.
+- **Why:** one language for two partners and future contractors; shared types for money and sync contracts.
+- **Checked 2026-12-01:** `typescript` latest is 7.0.2 (Apache-2.0). Version 7 is a major release. At scaffold time we confirm that the linter, Drizzle and Vite toolchain work with it; if not, we pin the newest 6.x or 5.x line that does and record it here.
+- **Revisit if:** toolchain incompatibility.
+
+## ADR-002: Server framework is Hono on Node.js, not Next.js
+
+- **Status:** PROPOSED
+- **Decision:** Hono 4.x API server on Node 22 LTS that also serves the static, prebuilt PWA. Client is a Vite + React single page app.
+- **Why:** the brief sets a 500 MB idle RAM budget on Marc's personal laptop. A small Hono process plus static files should use much less memory than a Next.js server with server rendering (ASSUMPTION; we measure both idle footprints in Milestone 0 and record the numbers here). Offline first apps get little benefit from server rendering because the client renders from IndexedDB anyway.
+- **Checked 2026-12-01:** `hono` 4.13.23 MIT; `next` 16.4.6 MIT; `vite` 8.4.0 MIT; `react` 19.3.1 MIT; Node available: 22.x.
+- **Revisit if:** measured Hono footprint is not meaningfully lower, or we move to managed hosting where Next.js features matter.
+
+## ADR-003: Packaging on the laptop
+
+- **Status:** PROPOSED, blocked on laptop specs (SPEC Q1)
+- **Options:**
+  1. Native service under a dedicated OS user (systemd on Linux, launchd on macOS, NSSM or Task Scheduler service on Windows). Lowest memory. Isolation by OS file permissions.
+  2. Docker Compose. Stronger isolation and easy rebuild, but Docker Desktop on macOS and Windows runs a VM that commonly takes 1 GB or more of RAM by itself (ASSUMPTION, to be measured), which breaks the 500 MB budget.
+- **Proposed default:** option 1 on macOS and Windows, either on Linux. The app reads and writes only inside its own data folder (`SSTOS_DATA_DIR`), enforced by path checks in code and by OS permissions.
+- **Revisit when:** Marc sends OS, RAM, free disk and age.
+
+## ADR-004: Database is SQLite (WAL) through Drizzle ORM
+
+- **Status:** PROPOSED
+- **Decision:** SQLite in WAL mode with `synchronous=FULL` for crash safety, `foreign_keys=ON`, `PRAGMA integrity_check` on startup, checkpoint on clean shutdown. Accessed through Drizzle ORM with `better-sqlite3`. Schema written so it also runs on PostgreSQL (UUID text keys, ISO 8601 UTC timestamps, integer money).
+- **Why:** zero cost, one file to back up, survives power cuts well when configured this way, and Drizzle supports both SQLite and Postgres so moving to the cloud later is a config change plus a tested migration script.
+- **Checked 2026-12-01:** `drizzle-orm` 0.45.4 Apache-2.0; `drizzle-kit` 0.31.11 MIT; `better-sqlite3` 13.2.0 MIT.
+- **Note:** `synchronous=FULL` costs some write speed; with two users this is irrelevant.
+
+## ADR-005: Remote access for Ihsan
+
+- **Status:** PROPOSED, **needs a decision from Marc because the clean option is not $0**
+- **What we checked on 2026-12-01:**
+  - **Cloudflare Tunnel + Cloudflare Access:** Cloudflare lists a Zero Trust Free plan at $0 for up to 50 users, aimed at small teams ([pricing](https://www.cloudflare.com/plans/sase-zero-trust.md), [plans blog](https://blog.cloudflare.com/teams-plans)). A *named* tunnel with a stable hostname needs a domain on Cloudflare DNS ([tunnel docs](https://developers.cloudflare.com/tunnel/concepts/)). The free option without a domain, "Quick Tunnels" on `trycloudflare.com`, gives a random hostname that changes each time it starts, has no uptime guarantee, and is meant for testing ([quick tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/)). We still need to read Cloudflare's Self-Serve Subscription Agreement for business use wording, and Cloudflare's own sanctions policy toward Syria based users ([Cloudflare on sanctions](https://blog.cloudflare.com/the-challenges-of-sanctioning-the-internet)).
+  - **Tailscale:** the Personal plan is free but described by Tailscale as only suitable for non-commercial use ([pricing](https://tailscale.com/pricing?plan=personal), [FAQ](https://tailscale.com/docs/reference/faq/pricing)). **Excluded** for this business, as the brief requires.
+  - **Self hosted WireGuard or Headscale:** free and open source, but needs a reachable public IP and port forwarding. Home and mobile networks in Damascus and Lebanon often sit behind carrier grade NAT (ASSUMPTION, to be tested). Also, it would open a port on Marc's personal laptop, which the brief forbids.
+- **Why the random Quick Tunnel hostname does not work for us:** a PWA's offline database, install and service worker are tied to the exact web address (origin). A hostname that changes on every restart would wipe each phone's offline data and break the installed app after every power cut. Passkeys also need a stable origin.
+- **Options for Marc:**
+  | Option | Cash cost | Reliability | Notes |
+  |---|---|---|---|
+  | A. Buy one cheap domain, put it on Cloudflare, use a named tunnel + Access | About $10 to $15 per year (ASSUMPTION, check registrar price before buying) | Good | Recommended. Smallest spend that makes remote access dependable. |
+  | B. Free domain from a free registry that Cloudflare accepts (for example `eu.org`) | $0 | Good once approved | Approval can take weeks and is not guaranteed; terms to be read. Needs verification. |
+  | C. LAN only for now | $0 | Ihsan has no access | Fine during development; not acceptable for go live. |
+- **Recommendation:** start with C during Milestone 0 development, apply for B in parallel, and if B is not approved within 2 weeks, take A. Marc approves any purchase or account creation.
+- **Must test before go live (SPEC U1):** Ihsan from Lebanon and Marc from Syria (or the US), on mobile data and home Wi Fi, reach the app through the tunnel.
+
+## ADR-006: Offline first sync with an outbox and immutable money records
+
+- **Status:** PROPOSED
+- **Decision:**
+  - Client stores its working set and an outbox in IndexedDB using Dexie 4.x. Every change is an operation with a client generated UUIDv7 record id and an idempotency key. The server records processed keys, so a retried sync never duplicates a sale or payment.
+  - Simple fields (notes, tags, status) use last write wins by server receive time, with the overwritten value kept in the audit log.
+  - Money records (journal entries, payments, invoices, stock movements) are **append only once posted**. A correction is a reversal plus a new entry, never an edit. This removes silent overwrites by design. Drafts can conflict; a conflict screen shows both versions.
+- **Why:** simplest model that meets "money records must never be silently overwritten" and is easy to audit.
+- **Checked 2026-12-01:** `dexie` 4.4.7 Apache-2.0; `vite-plugin-pwa` 2.0.0 MIT.
+
+## ADR-007: Money and FX arithmetic
+
+- **Status:** PROPOSED
+- **Decision:** all amounts are integers in minor units (USD cents; SYP and LBP in whole units unless a minor unit is confirmed). Exchange rates are stored as decimal strings and handled as scaled integers (rate x 10^8) with `BigInt` math and half even rounding, written in one small module with property based tests. Allocation of a total across lines uses the largest remainder method so parts always sum exactly to the total. SYP_OLD converts to SYP by integer division by 100; a remainder (under 100 old pounds) is reported, not dropped.
+- **Why:** no floating point in money; exact and testable.
+- **Checked 2026-12-01:** `fast-check` 4.11.0 MIT for property based tests.
+
+## ADR-008: Gapless invoice numbers with offline devices
+
+- **Status:** PROPOSED (applies from Milestone 3)
+- **Decision:** offline devices create invoices as drafts with a temporary reference (for example `D-<device>-<n>`). The final legal number is assigned by the server in one transaction at sync, from a single sequence per document type and year. No number blocks per device, because a lost phone would leave gaps.
+- **Trade off:** an invoice created offline has no final number until sync. The PDF shows "DRAFT" until then. If a customer needs a final invoice on the spot while offline, the partner shares it after sync.
+
+## ADR-009: Authentication
+
+- **Status:** PROPOSED
+- **Decision:** password hashing with argon2id (`@node-rs/argon2`, prebuilt binaries, no compiler needed on the laptop), mandatory TOTP 2FA (`otplib`), 10 one time recovery codes, server side sessions in SQLite with `HttpOnly`, `Secure`, `SameSite=Strict` cookies, invite links that expire. Passkeys (`@simplewebauthn/server`) added once a stable domain exists (ADR-005).
+- **Checked 2026-12-01:** `@node-rs/argon2` 2.2.2 MIT; `otplib` 13.6.0 MIT; `@simplewebauthn/server` 14.1.0 MIT.
+
+## ADR-010: OFAC SDN data source and matching
+
+- **Status:** PROPOSED
+- **Decision:** download the SDN list from OFAC's Sanctions List Service. The export path found on 2026-12-01 is `https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/SDN_ENHANCED.XML` (plus CSV files `SDN.CSV`, `ALT.CSV`, `ADD.CSV`) ([OFAC SDN download page](https://sanctionslist.ofac.treas.gov/Home/static/sdn.html)). Exact URLs and formats are confirmed again when the importer is built. Each import stores the file hash, publish date and row counts.
+- **Matching:** normalize (case, punctuation, Arabic normalization, transliteration variants), then score with token based Jaro Winkler across primary names and aliases. Results above a threshold are "possible match" and need a human decision with a written reason. Nothing is cleared automatically. The official OFAC Sanctions List Search link is always shown for a manual second check.
+- **Limit stated in the UI:** a tool match is a screening aid, not legal advice. Edge cases go to a US sanctions attorney.
+
+## ADR-011: Inventory costing is FIFO
+
+- **Status:** PROPOSED (applies from Milestone 3), default from the brief
+- **Why:** lot tracking for authenticity already ties each sale line to a lot; FIFO follows the physical flow and keeps lot level margins honest. Weighted average stays configurable later only with a new ADR.
+
+## ADR-012: PDF generation with correct Arabic
+
+- **Status:** PROPOSED, to be proven by a spike before Milestone 3
+- **Options:** (a) render bilingual HTML with the self hosted fonts and print to PDF with headless Chromium through Playwright; correct Arabic shaping and RTL come from the browser engine; Chromium starts only when a PDF is requested and exits after, so idle RAM is unaffected. (b) `pdfmake` 0.3.15 or `@react-pdf/renderer` 4.9.2, lighter, but Arabic shaping and bidi support must be proven.
+- **Plan:** a spike renders one bilingual invoice with each option; we choose the one that shapes Arabic correctly and record it here.
+
+## ADR-013: Backups with `age` encryption, one key per partner
+
+- **Status:** PROPOSED
+- **Decision:** hourly local snapshots with SQLite's online backup API plus a copy of the documents folder; before every migration. Daily archive encrypted with `age` (open source) to **two recipients**: Marc's public key and Ihsan's public key. Either partner can restore with their own private key, no shared secret is stored anywhere near the backup. Copies go to (1) an external drive and (2) a cloud sync folder of an account the partners already own (to be chosen; its terms for business files must be checked).
+- **Test:** restore onto a second machine before launch, documented in `RUNBOOK_RESTORE.md`.
+
+## ADR-014: Strategy Desk transport
+
+- **Status:** PROPOSED (applies from Milestone 5)
+- **Decision:** the MCP server runs over **stdio**, launched by Claude Desktop or Claude Code on the laptop, instead of an HTTP port. That means no network listener at all, which is safer than binding to localhost. It opens SQLite with `readonly: true` and exposes only read tools. Model names and SDK details are re-checked against the official docs before Milestone 5.
+- **Checked 2026-12-01:** `@modelcontextprotocol/sdk` 1.32.2 MIT; `@anthropic-ai/sdk` 1.16.0 Apache-2.0 (API mode only, disabled while budget is $0).
+
+## ADR-015: Charts
+
+- **Status:** PROPOSED
+- **Decision:** Apache ECharts 6.x (Apache-2.0) for charts, with RTL handled by mirroring axes and legends in our wrapper. Takeaway titles and provenance labels in tooltips.
+- **Checked 2026-12-01:** `echarts` 6.1.0 Apache-2.0.
+
+## ADR-016: Testing stack
+
+- **Status:** PROPOSED
+- **Decision:** Vitest for unit and integration tests, fast-check for property tests, Playwright for end to end tests in both languages on a mobile viewport and with network throttling and offline mode.
+- **Checked 2026-12-01:** `vitest` 5.1.2 MIT; `@playwright/test` 1.65.2 Apache-2.0.
