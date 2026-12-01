@@ -30,6 +30,8 @@ import { applyOp, markSynced, opSchema, pull } from "./sync/service.js";
 import { MAX_OPS_PER_PUSH, type SyncOp } from "../../shared/sync.js";
 import { archive, backupStatus, snapshot } from "./backup/backup.js";
 import { writeAudit } from "./audit.js";
+import { ComplianceError, complianceAlerts } from "./compliance/sdn.js";
+import { registerCrmRoutes } from "./routes/crm.js";
 import { newId, isUuid } from "./lib/ids.js";
 import { nowIso } from "./lib/time.js";
 
@@ -56,6 +58,8 @@ export interface AppDeps {
   cfg: Pick<Config, "fieldKey" | "publicUrl" | "instance" | "dataDir" | "dbPath" | "documentsDir" | "backupsDir" | "backupRecipients" | "backupDirs" | "tls">;
   startedAt: number;
   version?: string;
+  /** Injected in tests; defaults to the global fetch. */
+  fetchImpl?: typeof fetch;
 }
 
 class HttpError extends Error {
@@ -105,10 +109,10 @@ export function createApp(deps: AppDeps) {
     if (secureCookie) c.header("Strict-Transport-Security", "max-age=31536000");
   });
 
-  app.use(
-    "/api/*",
-    bodyLimit({ maxSize: 256 * 1024, onError: (c) => c.json({ error: "too_large", message: "Request is too large." }, 413) }),
-  );
+  const smallBody = bodyLimit({ maxSize: 256 * 1024, onError: (c) => c.json({ error: "too_large", message: "Request is too large." }, 413) });
+  // The OFAC list upload (two CSV files, about 7 MB) is the only large request.
+  const listUpload = bodyLimit({ maxSize: 30 * 1024 * 1024, onError: (c) => c.json({ error: "too_large", message: "Files are too large." }, 413) });
+  app.use("/api/*", (c, next) => (c.req.path === "/api/compliance/sdn/upload" ? listUpload(c, next) : smallBody(c, next)));
 
   app.use("/api/*", async (c, next) => {
     if (c.req.method !== "GET" && c.req.header(CSRF_HEADER) !== "1") {
@@ -119,7 +123,7 @@ export function createApp(deps: AppDeps) {
   });
 
   app.onError((err, c) => {
-    if (err instanceof AuthError || err instanceof HttpError) {
+    if (err instanceof AuthError || err instanceof HttpError || err instanceof ComplianceError) {
       const status = err.status as 400;
       return c.json({ error: err.code, message: err.message }, status);
     }
@@ -303,6 +307,7 @@ export function createApp(deps: AppDeps) {
       for (const r of rows)
         alerts.push({ code: "twofa_failures", message: `${r.n} wrong 2FA codes for ${r.username} in the last 24 hours.`, severity: "danger", params: { username: r.username, count: String(r.n) } });
     }
+    if (can(s.user.role, "screenings", "read")) alerts.push(...complianceAlerts(db));
     if (remainingRecoveryCodes(db, s.user.id) < 3) alerts.push({ code: "recovery_codes_low", message: "Fewer than 3 recovery codes left.", severity: "warn" });
     return c.json({ alerts });
   });
@@ -347,6 +352,15 @@ export function createApp(deps: AppDeps) {
       ? db.prepare("SELECT * FROM audit_log WHERE seq < ? ORDER BY seq DESC LIMIT ?").all(before, limit)
       : db.prepare("SELECT * FROM audit_log ORDER BY seq DESC LIMIT ?").all(limit);
     return c.json({ entries: rows });
+  });
+
+  registerCrmRoutes({
+    db,
+    def: def as never,
+    user: (c) => session(c as Context<Env>).user,
+    body: (c, schema) => body(c as Context<Env>, schema),
+    requestId: (c) => (c as Context<Env>).get("requestId"),
+    fetchImpl: deps.fetchImpl,
   });
 
   app.all("/api/*", (c) => c.json({ error: "not_found", message: "No such API route." }, 404));

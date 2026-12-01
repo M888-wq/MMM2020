@@ -7,6 +7,7 @@ import { createApp } from "./app.js";
 import { bootstrap, log } from "./runtime.js";
 import { checkpoint } from "./db/connection.js";
 import { startBackupScheduler } from "./backup/backup.js";
+import { startSdnScheduler } from "./compliance/sdn.js";
 
 const VERSION = process.env.npm_package_version ?? "0.1.0";
 
@@ -40,6 +41,7 @@ async function main() {
   log("info", "server started", { url: cfg.publicUrl, host: cfg.host, port: cfg.port, instance: cfg.instance, tls: Boolean(cfg.tls) });
 
   const stopBackups = startBackupScheduler(db, cfg, (m) => log("warn", m));
+  const stopSdn = startSdnScheduler(db, (m) => log("info", m));
 
   let stopping = false;
   const shutdown = (signal: string) => {
@@ -47,6 +49,7 @@ async function main() {
     stopping = true;
     log("info", "shutting down", { signal });
     stopBackups();
+    stopSdn();
     server.close(() => {
       checkpoint(db);
       db.close();

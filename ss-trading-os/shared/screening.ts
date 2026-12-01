@@ -14,8 +14,16 @@ const AR_TO_LATIN: Record<string, string> = {
 };
 
 export function transliterateArabic(input: string): string {
-  return Array.from(input.normalize("NFKC"))
-    .map((ch) => (ch in AR_TO_LATIN ? AR_TO_LATIN[ch] : ch))
+  const chars = Array.from(input.normalize("NFKC"));
+  return chars
+    .map((ch, i) => {
+      const prev = chars[i - 1];
+      const inWord = prev !== undefined && /[\u0600-\u06FF]/.test(prev);
+      // Inside a word, waw and ya are usually the long vowels u and i (مخلوف: makhluf, رامي: rami).
+      if (inWord && ch === "\u0648") return "u";
+      if (inWord && ch === "\u064A") return "i";
+      return ch in AR_TO_LATIN ? AR_TO_LATIN[ch] : ch;
+    })
     .join("");
 }
 
@@ -68,26 +76,65 @@ export function jaroWinkler(a: string, b: string): number {
   return jaro + prefix * 0.1 * (1 - jaro);
 }
 
-/**
- * Token set similarity: every token of the shorter name must find a close token in the longer one.
- * A one word name against a long name is penalised, so "Total" alone does not flag every "TOTAL ..." entity strongly.
- */
-export function nameScore(queryTokens: string[], candidateTokens: string[]): number {
-  if (!queryTokens.length || !candidateTokens.length) return 0;
-  const [short, long] = queryTokens.length <= candidateTokens.length ? [queryTokens, candidateTokens] : [candidateTokens, queryTokens];
-  let sum = 0;
-  for (const t of short) {
+export type Weight = (token: string) => number;
+
+const ARABIC_RE = /[\u0600-\u06FF]/;
+export function hasArabic(s: string): boolean {
+  return ARABIC_RE.test(s);
+}
+
+/** Consonant skeleton: Arabic is written without short vowels, so "mkhlwf" and "makhluf" both become "mkhlf". */
+export function skeleton(token: string): string {
+  return token.replace(/[aeiouwy]/g, "").replace(/(.)\1+/g, "$1") || token;
+}
+
+function tokenSim(a: string, b: string, viaSkeleton: boolean): number {
+  const direct = jaroWinkler(a, b);
+  if (!viaSkeleton || a.length < 3 || b.length < 3) return direct;
+  return Math.max(direct, jaroWinkler(skeleton(a), skeleton(b)));
+}
+
+/** Weighted share of `from` tokens that find a close token in `to` (each token counted by its weight). */
+function coverage(from: string[], to: string[], weight: Weight, viaSkeleton = false): number {
+  let num = 0;
+  let den = 0;
+  for (const t of from) {
     let best = 0;
-    for (const u of long) {
-      const s = jaroWinkler(t, u);
+    for (const u of to) {
+      const s = tokenSim(t, u, viaSkeleton);
       if (s > best) best = s;
       if (best === 1) break;
     }
-    sum += best;
+    const w = weight(t);
+    num += w * (best >= 0.85 ? best : 0);
+    den += w;
   }
-  let score = sum / short.length;
-  if (short.length === 1 && long.length >= 3) score *= 0.92;
-  return Math.round(score * 1000) / 1000;
+  return den ? num / den : 0;
+}
+
+/**
+ * Two way, weighted similarity (ADR-019):
+ * - how much of the QUERY is found in the listed name (counts double: a missed true match is the costly error),
+ * - how much of the LISTED name is found in the query.
+ * Rare words weigh more than common ones ("bank", "commercial", "Ahmad"), using weights from the list itself.
+ */
+export function nameScore(queryTokens: string[], candidateTokens: string[], weight: Weight = () => 1, viaSkeleton = false): number {
+  if (!queryTokens.length || !candidateTokens.length) return 0;
+  const q = coverage(queryTokens, candidateTokens, weight, viaSkeleton);
+  const c = coverage(candidateTokens, queryTokens, weight, viaSkeleton);
+  return Math.round(((2 * q + c) / 3) * 1000) / 1000;
+}
+
+/** Inverse document frequency of each token across the list: rare tokens identify, common ones do not. */
+export function idfWeights(list: { tokens: string[] }[]): Weight {
+  const df = new Map<string, number>();
+  for (const n of list) for (const t of new Set(n.tokens)) df.set(t, (df.get(t) ?? 0) + 1);
+  const n = Math.max(list.length, 1);
+  const maxW = Math.log(n);
+  return (t) => {
+    const d = df.get(t);
+    return Math.max(0.5, d ? Math.log(n / d) : maxW);
+  };
 }
 
 /** "LAST, First Middle" (how the SDN list writes people) also as "First Middle LAST". */
@@ -96,7 +143,7 @@ export function nameVariants(name: string): string[] {
   return m ? [name, `${m[2]} ${m[1]}`] : [name];
 }
 
-export const POSSIBLE_MATCH_THRESHOLD = 0.9;
+export const POSSIBLE_MATCH_THRESHOLD = 0.85;
 
 export interface ListName {
   entNum: number;
@@ -118,13 +165,14 @@ export interface Candidate {
 }
 
 /** Best matches above the threshold, one per SDN entity, highest first. */
-export function findCandidates(queries: string[], list: ListName[], threshold = POSSIBLE_MATCH_THRESHOLD, max = 10): Candidate[] {
+export function findCandidates(queries: string[], list: ListName[], threshold = POSSIBLE_MATCH_THRESHOLD, max = 10, weight: Weight = () => 1): Candidate[] {
   const best = new Map<number, Candidate>();
   for (const q of queries) {
     const qt = nameTokens(q);
     if (!qt.length) continue;
+    const arabic = hasArabic(q);
     for (const n of list) {
-      const s = nameScore(qt, n.tokens);
+      const s = nameScore(qt, n.tokens, weight, arabic);
       if (s < threshold) continue;
       const prev = best.get(n.entNum);
       if (!prev || prev.score < s)
