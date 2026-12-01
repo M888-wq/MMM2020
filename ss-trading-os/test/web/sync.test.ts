@@ -105,6 +105,7 @@ describe("local defaults", () => {
       throw new TypeError("offline");
     }) as typeof fetch, () => "user-1");
     const id = await engine.saveTask({ title: "Offline task" });
+    engine.dispose();
     const row = await local.tasks.get(id);
     expect(row).toMatchObject({ status: "open", priority: "normal", owner_user_id: "user-1", version: 0 });
   });

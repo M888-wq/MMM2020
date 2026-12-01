@@ -117,8 +117,17 @@ export class SyncEngine {
 
   private syncTimer: ReturnType<typeof setTimeout> | null = null;
   syncSoon(delay = 300): void {
+    if (this.disposed) return;
     if (this.syncTimer) clearTimeout(this.syncTimer);
-    this.syncTimer = setTimeout(() => void this.sync(), delay);
+    // A background sync must never throw where nobody listens; failures are already shown in the status.
+    this.syncTimer = setTimeout(() => void this.sync().catch(() => undefined), delay);
+  }
+
+  private disposed = false;
+  /** Stops pending background syncs (sign out, tests). */
+  dispose(): void {
+    this.disposed = true;
+    if (this.syncTimer) clearTimeout(this.syncTimer);
   }
 
   /** One sync run at a time; concurrent callers share it. */
@@ -128,8 +137,8 @@ export class SyncEngine {
   }
 
   private async run(): Promise<void> {
-    await this.set({ state: "syncing", message: null });
     try {
+      await this.set({ state: "syncing", message: null });
       await this.push();
       await this.pull();
       await this.set({ state: "synced", lastSyncAt: new Date().toISOString(), message: null });
