@@ -42,7 +42,11 @@ test.afterAll(() => {
 });
 
 async function axe(page: Page) {
-  const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
+  const scan = new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
+  const r = await Promise.race([
+    scan,
+    new Promise<never>((_, reject) => setTimeout(() => reject(new Error(`axe scan did not finish in 20 s on ${page.url()}`)), 20_000)),
+  ]);
   expect(r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
 }
 

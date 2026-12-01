@@ -9,5 +9,8 @@ export default defineConfig({
     ...devices["Pixel 7"],
     launchOptions: process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : {},
     trace: "off",
+    // Every action and navigation reports its own failure instead of a silent test timeout.
+    actionTimeout: 15_000,
+    navigationTimeout: 20_000,
   },
 });
