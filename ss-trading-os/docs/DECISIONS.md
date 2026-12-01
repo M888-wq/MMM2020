@@ -25,7 +25,7 @@ Versions below were read from the npm registry on 2026-12-01 and must be re-chec
 
 ## ADR-003: Packaging on the laptop
 
-- **Status:** ACCEPTED 2026-12-01. Marc's laptop is a **MacBook Pro with 16 GB RAM** (STATED by Marc). Decision: native launchd daemon under a dedicated `sstos` macOS user (`deploy/macos/com.sstrading.os.live.plist`, LAPTOP_SETUP.md section "macOS"). Docker Desktop is not used: its Linux VM would take more memory than the app itself (75 MB measured). FileVault must be on. Free disk and laptop age still unknown; the app plus a year of data and backups is expected to stay under a few GB (ASSUMPTION).
+- **Status:** ACCEPTED 2026-12-01. Marc's laptop is a **MacBook Pro** (STATED by Marc), Apple Silicon (arm64), macOS 26.5.1, **8 GB of memory** and about 120 GB free disk (as reported by the Mac itself on 2026-12-01; Marc had stated 16 GB). Decision: native launchd daemon under a dedicated `sstos` macOS user (`deploy/macos/com.sstrading.os.live.plist`, LAPTOP_SETUP.md section "macOS"). Docker Desktop is not used: its Linux VM would take more memory than the app itself (75 MB measured). FileVault must be on. Free disk and laptop age still unknown; the app plus a year of data and backups is expected to stay under a few GB (ASSUMPTION).
 - **Options:**
   1. Native service under a dedicated OS user (systemd on Linux, launchd on macOS, NSSM or Task Scheduler service on Windows). Lowest memory. Isolation by OS file permissions.
   2. Docker Compose. Stronger isolation and easy rebuild, but Docker Desktop on macOS and Windows runs a VM that commonly takes 1 GB or more of RAM by itself (ASSUMPTION, to be measured), which breaks the 500 MB budget.
