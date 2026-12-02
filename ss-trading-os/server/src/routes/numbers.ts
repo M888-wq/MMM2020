@@ -28,7 +28,7 @@ import {
   setPeriodStatus,
   trialBalance,
 } from "../accounting/ledger.js";
-import { cancelTransfer, createCashAccount, getCashAccount, partnerCapital, receiveTransfer, recordPartnerTxn, reversePartnerTxn, sendTransfer } from "../accounting/posting.js";
+import { cancelTransfer, reverseTransferReceipt, createCashAccount, getCashAccount, partnerCapital, receiveTransfer, recordPartnerTxn, reversePartnerTxn, sendTransfer } from "../accounting/posting.js";
 
 type Def = (method: RouteDef["method"], path: string, policy: Policy, handler: (c: Context) => Response | Promise<Response>) => void;
 
@@ -139,8 +139,17 @@ export function registerNumbersRoutes(d: NumbersDeps) {
   });
 
   def("GET", "/api/documents/:id", perm("documents", "read"), (c) => {
-    const doc = db.prepare("SELECT mime, data, deleted_at FROM documents WHERE id = ?").get(c.req.param("id") ?? "") as { mime: string; data: Buffer; deleted_at: string | null } | undefined;
+    const id = c.req.param("id") ?? "";
+    const doc = db.prepare("SELECT mime, data, deleted_at, created_by FROM documents WHERE id = ?").get(id) as { mime: string; data: Buffer; deleted_at: string | null; created_by: string | null } | undefined;
     if (!doc || doc.deleted_at) return c.json({ error: "not_found", message: "Document not found." }, 404);
+    const u = d.user(c);
+    // Staff see only what they uploaded and the field photos of their work (receipts, price photos), not
+    // the agreement or journal attachments.
+    if (u.role === "staff" && doc.created_by !== u.id) {
+      const field =
+        db.prepare("SELECT 1 FROM expenses WHERE receipt_doc_id = ? AND deleted_at IS NULL").get(id) || db.prepare("SELECT 1 FROM market_prices WHERE photo_doc_id = ? AND deleted_at IS NULL").get(id);
+      if (!field) return c.json({ error: "not_found", message: "Document not found." }, 404);
+    }
     return new Response(new Uint8Array(doc.data), {
       headers: {
         "content-type": doc.mime,
@@ -257,7 +266,8 @@ export function registerNumbersRoutes(d: NumbersDeps) {
       totalUsdAtRate: accounts.some((a) => a.usdAtRate === null) ? null : accounts.reduce((s, a) => s + (a.usdAtRate ?? 0), 0),
       missingRateFor: [...new Set(accounts.filter((a) => a.usdAtRate === null).map((a) => a.currency))],
       inTransit: { bookUsd: transit?.balance_usd ?? 0, byCurrency: transit?.by_currency ?? {} },
-      monthToDate: { from: `${month}-01`, to: today(), expenses: pl.expenses, revenue: pl.revenue, net: pl.netIncome },
+      // Profit and loss figures are for roles that may read the books.
+      monthToDate: can(d.user(c).role, "ledger", "read") ? { from: `${month}-01`, to: today(), expenses: pl.expenses, revenue: pl.revenue, net: pl.netIncome } : null,
       agreement: agreementStatus(db),
     });
   });
@@ -287,6 +297,13 @@ export function registerNumbersRoutes(d: NumbersDeps) {
       z.object({ received_amount_minor: z.number().int().positive().max(1e13), received_on: date, receive_rate_id: z.string().uuid().nullable().optional(), source_who: z.string().max(200).nullable().optional() }),
     );
     return c.json({ transfer: tx(() => receiveTransfer(db, d.user(c), c.req.param("id") ?? "", b)) });
+  });
+
+  def("POST", "/api/transfers/:id/reverse-receipt", perm("cash", "update"), async (c) => {
+    const u = d.user(c);
+    if (!isOwner(u.role)) throw new LedgerError("forbidden", "Only the Owner can undo a confirmed receipt.");
+    const b = await d.body(c, z.object({ reason: z.string().trim().min(3).max(500) }));
+    return c.json({ transfer: tx(() => reverseTransferReceipt(db, u, c.req.param("id") ?? "", b.reason)) });
   });
 
   def("POST", "/api/transfers/:id/cancel", perm("cash", "create"), async (c) => {
@@ -458,6 +475,8 @@ export function registerNumbersRoutes(d: NumbersDeps) {
     // Entries made by an action (expense, transfer, partner) are corrected from that record so the two stay in step.
     if (e.kind !== "manual" && e.kind !== "opening") throw new LedgerError("use_source", "Correct this from its source record (the expense, transfer or partner transaction).");
     const u = d.user(c);
+    if (!isOwner(u.role)) throw new LedgerError("forbidden", "Only the Owner can reverse a manual journal entry.");
+    if (b.date && b.date < e.entry_date) throw new LedgerError("invalid_date", "A reversal cannot be dated before the entry it reverses.");
     const r = tx(() => {
       const posted = reverseEntry(db, u, e.id, { date: b.date, memo: `Reversal of entry ${e.entry_no}: ${b.reason}` });
       writeAudit(db, { userId: u.id, action: "journal.reverse", entity: "journal_entries", entityId: e.id, after: { reason: b.reason, reversal: posted.id }, requestId: d.requestId(c) });

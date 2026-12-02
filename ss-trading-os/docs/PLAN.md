@@ -52,7 +52,7 @@ Scope choice made by Marc on 2026-12-01: **Lean first.**
 | L.15 | Lean Command Center | DONE (cash at parallel rate with rate dates, money in transit, spend this month, stale prices, rate and agreement alerts) |
 | L.16 | Seed data (section 6.2 of SPEC); demo data toggle and one click delete | DONE for Milestone 1 seed; demo data toggle not built (no demo data used) |
 | L.17 | User guide (ar and en) for the Lean features; go live checklist | not started |
-| L.18 | Independent reviews: security, accounting correctness, UX and accessibility; fix critical findings | Milestone 1 security and correctness review done; all findings fixed (SECURITY.md) |
+| L.18 | Independent reviews: security, accounting correctness, UX and accessibility; fix critical findings | Milestone 1 and Milestone 2 security and accounting reviews done; all findings fixed (SECURITY.md). Automated axe checks pass on every screen in both languages; manual UX review pending |
 
 **Lean Release acceptance criteria**
 1. All 8 seed suppliers are in the supplier pipeline with screening records.

@@ -125,7 +125,7 @@ const expenseShape = {
   description: str(500).min(1),
 };
 
-const RATE_LOCKED_FIELDS = ["rate_date", "quote", "rate_type", "buy", "sell"];
+const RATE_LOCKED_FIELDS = ["rate_date", "quote", "rate_type", "buy", "sell", "source_type", "source_url", "source_date", "source_who", "source_note"];
 function rateInUse(db: DB, rateId: string): boolean {
   return Boolean(
     db.prepare("SELECT 1 FROM journal_lines WHERE rate_id = ? LIMIT 1").get(rateId) ||

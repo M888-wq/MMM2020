@@ -17,7 +17,7 @@ interface Summary {
   totalUsdAtRate: number | null;
   missingRateFor: string[];
   inTransit: { bookUsd: number; byCurrency: Record<string, number> };
-  monthToDate: { from: string; to: string; expenses: number };
+  monthToDate: { from: string; to: string; expenses: number } | null;
 }
 
 interface Transfer {
@@ -461,6 +461,16 @@ function TransferRow({ tr, accName, onChanged }: { tr: Transfer; accName: (id: s
       setError(err instanceof ApiError ? err.message : t("errors.generic"));
     }
   };
+  const undoReceipt = async () => {
+    const reason = window.prompt(t("numbers.transfers.undoReason"));
+    if (!reason || reason.trim().length < 3) return;
+    try {
+      await api(`/api/transfers/${tr.id}/reverse-receipt`, { method: "POST", body: { reason } });
+      onChanged();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : t("errors.generic"));
+    }
+  };
   const crossCurrency = toAcc && toAcc.currency !== tr.currency;
   return (
     <li style={{ flexDirection: "column", alignItems: "stretch" }}>
@@ -474,6 +484,11 @@ function TransferRow({ tr, accName, onChanged }: { tr: Transfer; accName: (id: s
         </span>
         <span className="num">{money(tr.amount_minor, tr.currency, prefs)}</span>
         <span className={`badge ${tr.status === "in_transit" ? "badge-warn" : tr.status === "received" ? "badge-ok" : "badge-muted"}`}>{t(`numbers.transfers.status.${tr.status}`)}</span>
+        {tr.status === "received" && me?.role === "owner" && (
+          <button className="btn btn-sm" onClick={() => void undoReceipt()}>
+            {t("numbers.transfers.undoReceipt")}
+          </button>
+        )}
       </div>
       {tr.status === "in_transit" && can(me?.role, "cash", "create") && (
         <div className="row" style={{ marginTop: "var(--sp-2)" }}>

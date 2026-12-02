@@ -90,6 +90,12 @@ export function usableRate(db: DB, rateId: string | null | undefined, currency: 
   return r;
 }
 
+function storedRate(db: DB, rateId: string | null | undefined, currency: string): RateRow {
+  const r = rateId ? getRate(db, rateId) : undefined;
+  if (!r || r.quote !== currency) throw new LedgerError("missing_rate", "The rate used by the original entry was not found.");
+  return r;
+}
+
 interface PreparedLine extends LineInput {
   rate: string;
   rateType: string | null;
@@ -119,12 +125,13 @@ export function postEntry(db: DB, user: Pick<UserRow, "id" | "role"> | null, inp
     if (l.amountMinor === 0) {
       if (l.usdMinor === undefined) throw new LedgerError("usd_required", "A zero amount adjustment line needs a USD value.");
       if (l.rateId) {
-        const r = usableRate(db, l.rateId, l.currency, input.isDemo);
+        const r = input.kind === "reversal" ? storedRate(db, l.rateId, l.currency) : usableRate(db, l.rateId, l.currency, input.isDemo);
         return { ...l, rate: r.rate, rateType: r.rate_type, rateDate: r.rate_date, usd: l.usdMinor };
       }
       return { ...l, rateId: null, rate: l.rateText ?? "0", rateType: null, rateDate: null, usd: l.usdMinor };
     }
-    const r = usableRate(db, l.rateId, l.currency, input.isDemo);
+    // A reversal mirrors values already in the books: it needs the same rate row, not a rate that is still usable.
+    const r = input.kind === "reversal" ? storedRate(db, l.rateId, l.currency) : usableRate(db, l.rateId, l.currency, input.isDemo);
     return { ...l, rate: r.rate, rateType: r.rate_type, rateDate: r.rate_date, usd: -1 };
   });
 

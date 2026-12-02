@@ -120,9 +120,9 @@ describe("expenses through sync post to the ledger", () => {
     expect(first).toBeTruthy();
     const pnl = await marc.req("GET", "/api/reports/pnl?from=2026-12-01&to=2026-12-31");
     expect(pnl.json.expenses).toBe(5000);
-    // Description only: no repost.
+    // Description: reposted so the journal memo matches (review fix).
     await push(marc, op("expenses", { description: "Border fee, Masnaa" }, { id: e.id, baseVersion: 1 }));
-    expect((env.db.prepare("SELECT journal_entry_id FROM expenses WHERE id = ?").get(e.id) as { journal_entry_id: string }).journal_entry_id).toBe(first);
+    expect((env.db.prepare("SELECT journal_entry_id FROM expenses WHERE id = ?").get(e.id) as { journal_entry_id: string }).journal_entry_id).not.toBe(first);
     // Amount: reversal plus a new posting.
     await push(marc, op("expenses", { amount_minor: 66_000_000 }, { id: e.id, baseVersion: 2 }));
     expect((await marc.req("GET", "/api/reports/pnl?from=2026-12-01&to=2026-12-31")).json.expenses).toBe(6000);
@@ -130,7 +130,7 @@ describe("expenses through sync post to the ledger", () => {
     await push(marc, op("expenses", {}, { id: e.id, op: "delete", baseVersion: 3 }));
     expect((await marc.req("GET", "/api/reports/pnl?from=2026-12-01&to=2026-12-31")).json.expenses).toBe(0);
     const kinds = env.db.prepare("SELECT kind FROM journal_entries ORDER BY entry_no").all() as { kind: string }[];
-    expect(kinds.map((k) => k.kind)).toEqual(["expense", "reversal", "expense", "reversal"]);
+    expect(kinds.map((k) => k.kind)).toEqual(["expense", "reversal", "expense", "reversal", "expense", "reversal"]);
     expect((await marc.req("GET", "/api/reports/invariants")).json.problems).toEqual([]);
 
     // A closed period: the Partner's offline expense dated inside it comes back rejected, not lost silently.
@@ -199,7 +199,8 @@ describe("manual journal entries and documents", () => {
     expect(posted.status).toBe(200);
     const ihsan = await onboard(app, env.db, { role: "partner", username: "ihsan", deviceId: newId() });
     expect((await ihsan.client.req("POST", "/api/ledger/entries", { entry_date: "2026-12-01", memo: "Bank fee per statement", attachment_doc_id: docId, lines })).status).toBe(403);
-    expect((await ihsan.client.req("POST", `/api/ledger/entries/${posted.json.id}/reverse`, { reason: "Wrong amount" })).status).toBe(200);
+    expect((await ihsan.client.req("POST", `/api/ledger/entries/${posted.json.id}/reverse`, { reason: "Wrong amount" })).status).toBe(403);
+    expect((await marc.req("POST", `/api/ledger/entries/${posted.json.id}/reverse`, { reason: "Wrong amount" })).status).toBe(200);
     const contrib = await marc.req("POST", "/api/partners/txns", { partner_user_id: (env.db.prepare("SELECT id FROM users WHERE username='marc'").get() as { id: string }).id, kind: "contribution", txn_date: "2026-12-01", cash_account_id: usdId, amount_minor: 100 });
     const entry = (env.db.prepare("SELECT journal_entry_id FROM partner_equity_txns WHERE id = ?").get(contrib.json.id) as { journal_entry_id: string }).journal_entry_id;
     expect((await marc.req("POST", `/api/ledger/entries/${entry}/reverse`, { reason: "nope" })).json.error).toBe("use_source");
@@ -222,5 +223,56 @@ describe("partnership agreement", () => {
     const terms = { capital_terms: "a", profit_split: "b", roles: "c", decision_rights: "d", dispute_resolution: "e", exit_terms: "f" };
     expect((await marc.req("PATCH", "/api/partners/agreement", { status: "signed", signed_on: "2026-12-10", document_id: docId, ...terms })).status).toBe(200);
     expect(await codes()).not.toContain("agreement_unsigned");
+  });
+});
+
+describe("Milestone 2 review fixes", () => {
+  it("a rate used in the books cannot be relabelled ILLUSTRATIVE, and its expense can still be corrected", async () => {
+    const { marc, sypId, cat } = await setup();
+    const rate = op("exchange_rates", quotedRate({ sell: null }));
+    await push(marc, rate);
+    const e = op("expenses", { expense_date: "2026-12-01", category_id: cat, cash_account_id: sypId, amount_minor: 1_100_000, currency: "SYP", rate_id: rate.id, description: "Porter" });
+    await push(marc, e);
+    const r = await push(marc, op("exchange_rates", { source_type: "ILLUSTRATIVE" }, { id: rate.id, baseVersion: 1 }));
+    expect(r[0]!.message).toMatch(/already used in the books/);
+    // Even if a rate row were somehow made unusable later, reversing what is already posted still works.
+    env.db.prepare("UPDATE exchange_rates SET is_demo = 1 WHERE id = ?").run(rate.id);
+    expect((await push(marc, op("expenses", {}, { id: e.id, op: "delete", baseVersion: 1 })))[0]!.status).toBe("applied");
+    expect(checkInvariants(env.db).filter((p) => !p.includes("DEMO"))).toEqual([]);
+  });
+
+  it("only the Owner reverses manual entries, never dated before the original; staff see no P&L in the summary", async () => {
+    const { marc, usdId } = await setup();
+    const fee = (env.db.prepare("SELECT id FROM accounts WHERE system_key = 'transfer_fees'").get() as { id: string }).id;
+    const cashAcc = (env.db.prepare("SELECT account_id FROM cash_accounts WHERE id = ?").get(usdId) as { account_id: string }).account_id;
+    const docId = newId();
+    await upload(marc, PNG, docId);
+    const posted = await marc.req("POST", "/api/ledger/entries", { entry_date: "2026-12-01", memo: "Bank fee per statement", attachment_doc_id: docId, lines: [{ account_id: fee, side: "debit", currency: "USD", amount_minor: 100 }, { account_id: cashAcc, side: "credit", currency: "USD", amount_minor: 100 }] });
+    const ihsan = await onboard(app, env.db, { role: "partner", username: "ihsan", deviceId: newId() });
+    expect((await ihsan.client.req("POST", `/api/ledger/entries/${posted.json.id}/reverse`, { reason: "Wrong amount" })).status).toBe(403);
+    expect((await marc.req("POST", `/api/ledger/entries/${posted.json.id}/reverse`, { reason: "Wrong amount", date: "2026-11-15" })).json.error).toBe("invalid_date");
+    const staff = await onboard(app, env.db, { role: "staff", username: "sami", deviceId: newId() });
+    expect((await staff.client.req("GET", "/api/money/summary")).json.monthToDate).toBeNull();
+    // Staff cannot open the journal attachment (the Owner uploaded it, and it is not a field photo).
+    const got = await app.request(`/api/documents/${docId}`, { headers: { cookie: staff.client.cookie } });
+    expect(got.status).toBe(404);
+  });
+
+  it("inactive cash accounts take no new postings; a tiny cross currency transfer is refused cleanly; a receipt can be undone", async () => {
+    const { marc, sypId, usdId, cat } = await setup();
+    const lbp = await marc.req("POST", "/api/cash-accounts", { name: "Beirut LBP", method: "cash_lbp", currency: "LBP" });
+    const rate = op("exchange_rates", quotedRate({ sell: null }));
+    await push(marc, rate);
+    const tiny = await marc.req("POST", "/api/transfers", { from_cash_account_id: sypId, to_cash_account_id: lbp.json.cashAccount.id, amount_minor: 1, send_rate_id: rate.id, sent_on: "2026-12-01" });
+    expect((await marc.req("POST", `/api/transfers/${tiny.json.transfer.id}/receive`, { received_amount_minor: 1, received_on: "2026-12-01" })).json.error).toBe("implausible_rate");
+    const t = await marc.req("POST", "/api/transfers", { from_cash_account_id: usdId, to_cash_account_id: sypId, amount_minor: 1000, sent_on: "2026-12-01" });
+    await marc.req("POST", `/api/transfers/${t.json.transfer.id}/receive`, { received_amount_minor: 11_000_000, received_on: "2026-12-01" });
+    const undo = await marc.req("POST", `/api/transfers/${t.json.transfer.id}/reverse-receipt`, { reason: "Wrong account" });
+    expect(undo.json.transfer.status).toBe("in_transit");
+    expect((await marc.req("GET", "/api/money/summary")).json.inTransit.bookUsd).toBe(1000);
+    await marc.req("PATCH", `/api/cash-accounts/${usdId}`, { active: false });
+    const r = await push(marc, op("expenses", { expense_date: "2026-12-01", category_id: cat, cash_account_id: usdId, amount_minor: 100, currency: "USD", description: "x" }));
+    expect(r[0]).toMatchObject({ status: "rejected", code: "inactive_cash_account" });
+    expect(checkInvariants(env.db)).toEqual([]);
   });
 });

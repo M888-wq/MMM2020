@@ -155,7 +155,8 @@ export class SyncEngine {
 
   /** Photos taken offline go up first, so the records that point at them never point at nothing for long. */
   private async uploadFiles(): Promise<void> {
-    const files = await this.db.pendingFiles.toArray();
+    // Files the server refused for good (type or size) stay on the device with their error, and are not retried.
+    const files = (await this.db.pendingFiles.toArray()).filter((f) => f.attempts < 99);
     for (const f of files) {
       const fd = new FormData();
       fd.set("file", f.blob, f.name);
@@ -170,11 +171,13 @@ export class SyncEngine {
       }
       if (res.ok) await this.db.pendingFiles.delete(f.id);
       else if (res.status === 401) throw new ApiError(401, "unauthenticated", "Please sign in.");
-      else {
-        // A file the server refuses (type, size) would block every sync: keep a note and stop retrying after 3 tries.
-        const attempts = f.attempts + 1;
-        if (attempts >= 3) await this.db.pendingFiles.delete(f.id);
-        else await this.db.pendingFiles.update(f.id, { attempts, lastError: `HTTP ${res.status}` });
+      else if (res.status === 413 || res.status === 400) {
+        // Never deleted: the only copy of the photo stays on the device, marked as refused.
+        await this.db.pendingFiles.update(f.id, { attempts: 99, lastError: `HTTP ${res.status}` });
+      } else {
+        // Server busy, restarting or a proxy error: keep the photo and try again next sync.
+        await this.db.pendingFiles.update(f.id, { attempts: f.attempts + 1, lastError: `HTTP ${res.status}` });
+        return;
       }
     }
   }

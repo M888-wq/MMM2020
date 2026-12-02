@@ -17,7 +17,7 @@ interface CashSummary {
   totalUsdAtRate: number | null;
   missingRateFor: string[];
   inTransit: { bookUsd: number };
-  monthToDate: { expenses: number };
+  monthToDate: { expenses: number } | null;
   accounts: unknown[];
 }
 
@@ -59,10 +59,12 @@ function CashCard() {
           <span className="muted">{t("numbers.money.inTransit")}</span>
           <span className="kpi-value">{usd(s.inTransit.bookUsd, prefs)}</span>
         </div>
-        <div className="kpi">
-          <span className="muted">{t("numbers.home.spentThisMonth")}</span>
-          <span className="kpi-value">{usd(s.monthToDate.expenses, prefs)}</span>
-        </div>
+        {s.monthToDate && (
+          <div className="kpi">
+            <span className="muted">{t("numbers.home.spentThisMonth")}</span>
+            <span className="kpi-value">{usd(s.monthToDate.expenses, prefs)}</span>
+          </div>
+        )}
         {stalePrices > 0 && (
           <div className="kpi">
             <span className="muted">{t("numbers.home.stalePrices")}</span>

@@ -738,7 +738,9 @@
         "in_transit": "In transit",
         "received": "Received",
         "cancelled": "Cancelled"
-      }
+      },
+      "undoReceipt": "Undo receipt",
+      "undoReason": "Why undo this receipt? The transfer goes back to in transit."
     },
     "books": {
       "title": "Books",

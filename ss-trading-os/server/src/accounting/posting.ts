@@ -27,9 +27,10 @@ export interface CashAccountRow {
   deleted_at: string | null;
 }
 
-export function getCashAccount(db: DB, id: string): CashAccountRow {
+export function getCashAccount(db: DB, id: string, opts: { forNewPosting?: boolean } = {}): CashAccountRow {
   const c = db.prepare("SELECT * FROM cash_accounts WHERE id = ?").get(id) as CashAccountRow | undefined;
   if (!c || c.deleted_at) throw new LedgerError("unknown_cash_account", "Cash account not found.");
+  if (opts.forNewPosting && !c.active) throw new LedgerError("inactive_cash_account", `Cash account "${c.name}" is inactive.`);
   return c;
 }
 
@@ -79,7 +80,7 @@ export interface ExpenseRow {
   is_demo: number;
 }
 
-export const EXPENSE_POSTING_FIELDS = ["expense_date", "category_id", "cash_account_id", "amount_minor", "currency", "rate_id"] as const;
+export const EXPENSE_POSTING_FIELDS = ["expense_date", "category_id", "cash_account_id", "amount_minor", "currency", "rate_id", "payee_party_id", "description"] as const;
 
 /** Posts an expense: debit the category's expense account, credit the cash account, at the chosen rate. */
 export function postExpense(db: DB, user: U, e: ExpenseRow): string {
@@ -87,7 +88,7 @@ export function postExpense(db: DB, user: U, e: ExpenseRow): string {
     | { account_id: string; active: number; deleted_at: string | null }
     | undefined;
   if (!cat || cat.deleted_at || !cat.active) throw new LedgerError("unknown_category", "Expense category not found.");
-  const cash = getCashAccount(db, e.cash_account_id);
+  const cash = getCashAccount(db, e.cash_account_id, { forNewPosting: true });
   if (cash.currency !== e.currency) throw new LedgerError("currency_mismatch", `The cash account holds ${cash.currency}; the expense is in ${e.currency}.`);
   if (e.currency !== BASE) usableRate(db, e.rate_id, e.currency, e.is_demo === 1);
   const rateId = e.currency === BASE ? null : e.rate_id;
@@ -155,8 +156,8 @@ export function sendTransfer(
   user: U,
   input: { from_cash_account_id: string; to_cash_account_id: string; amount_minor: number; send_rate_id?: string | null; sent_on: string; via?: string | null; note?: string | null },
 ): TransferRow {
-  const from = getCashAccount(db, input.from_cash_account_id);
-  getCashAccount(db, input.to_cash_account_id);
+  const from = getCashAccount(db, input.from_cash_account_id, { forNewPosting: true });
+  getCashAccount(db, input.to_cash_account_id, { forNewPosting: true });
   if (input.from_cash_account_id === input.to_cash_account_id) throw new LedgerError("same_account", "Choose two different cash accounts.");
   const rateId = from.currency === BASE ? null : (input.send_rate_id ?? null);
   if (from.currency !== BASE) usableRate(db, rateId, from.currency);
@@ -197,9 +198,10 @@ export function receiveTransfer(
   const tr = getTransfer(db, id);
   if (tr.status !== "in_transit") throw new LedgerError("not_in_transit", "This transfer is not in transit.");
   if (input.received_on < tr.sent_on) throw new LedgerError("invalid_date", "Received date is before the sent date.");
-  const to = getCashAccount(db, tr.to_cash_account_id);
+  const to = getCashAccount(db, tr.to_cash_account_id, { forNewPosting: true });
   const send = getEntry(db, tr.send_entry_id!)!;
   const usdSent = send.lines[0]!.usd_minor;
+  if (usdSent <= 0 && to.currency !== tr.currency) throw new LedgerError("implausible_rate", "The amount sent is worth less than one cent; it cannot be exchanged.");
   const transit = accountByKey(db, "money_in_transit");
   const sendRate = tr.send_rate_id;
   const B = input.received_amount_minor;
@@ -265,6 +267,18 @@ export function receiveTransfer(
   return getTransfer(db, id);
 }
 
+/** Undo a confirmed receipt (wrong amount or account): reverse it and put the transfer back in transit. */
+export function reverseTransferReceipt(db: DB, user: U, id: string, reason: string): TransferRow {
+  const tr = getTransfer(db, id);
+  if (tr.status !== "received" || !tr.receive_entry_id) throw new LedgerError("not_received", "Only a received transfer can be put back in transit.");
+  reverseEntry(db, user, tr.receive_entry_id, { memo: `Transfer receipt undone: ${reason.trim()}` });
+  db.prepare(
+    "UPDATE transfers SET status = 'in_transit', received_amount_minor = NULL, received_currency = NULL, receive_rate_id = NULL, received_on = NULL, receive_entry_id = NULL, updated_at = ?, updated_by = ? WHERE id = ?",
+  ).run(nowIso(), user.id, id);
+  writeAudit(db, { userId: user.id, action: "transfer.receive_reversed", entity: "transfers", entityId: id, after: { reason } });
+  return getTransfer(db, id);
+}
+
 export function cancelTransfer(db: DB, user: U, id: string, reason: string): TransferRow {
   const tr = getTransfer(db, id);
   if (tr.status !== "in_transit") throw new LedgerError("not_in_transit", "Only a transfer in transit can be cancelled.");
@@ -326,7 +340,7 @@ export function recordPartnerTxn(
   input: { partner_user_id: string; kind: "contribution" | "draw"; txn_date: string; cash_account_id: string; amount_minor: number; rate_id?: string | null; note?: string | null },
 ): string {
   const accts = ensurePartnerAccounts(db, input.partner_user_id);
-  const cash = getCashAccount(db, input.cash_account_id);
+  const cash = getCashAccount(db, input.cash_account_id, { forNewPosting: true });
   const rateId = cash.currency === BASE ? null : (input.rate_id ?? null);
   if (cash.currency !== BASE) usableRate(db, rateId, cash.currency);
   const id = newId();

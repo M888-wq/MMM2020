@@ -83,3 +83,21 @@ Not yet addressed: screening all due parties runs in one request (about 0.4 s pe
 ## Reporting
 
 Security issues: tell Marc directly. Do not post details in group chats.
+
+## Milestone 2 independent review (2026-12-02)
+
+Scope: money module, ledger, posting rules, sync hooks, Milestone 2 routes, photo upload. No critical findings. All findings fixed the same day, each with a test.
+
+| # | Severity | Finding | Fix |
+|---|---|---|---|
+| 1 | High | A rate already used in the books could be relabelled ILLUSTRATIVE, which leaked an ILLUSTRATIVE rate into the books and then blocked every correction that reversed it | Provenance fields are frozen with the rate once it is in use; reversals reuse the stored rate row without re-checking whether it is still usable |
+| 2 | Medium | A Partner could reverse the Owner's manual entries and date the reversal before the original | Owner only; a reversal date cannot be earlier than the original |
+| 3 | Medium | Staff saw month to date profit and loss through the money summary | P&L figures only for roles that can read the books |
+| 4 | Medium | An offline receipt photo was deleted after 3 failed uploads, even for temporary server errors | Never deleted: temporary errors retry; a file refused for type or size stays on the device, marked |
+| 5 | Low | Inactive cash accounts accepted new postings | Refused for new postings (reversals still allowed) |
+| 6 | Low | A cross currency transfer worth under half a cent caused a server error | Refused with a clear message |
+| 7 | Low | Any role with document read access could open any document by id | Staff only see their own uploads and field photos (receipts, price photos) |
+| 8 | Low | Editing an expense's payee or description left the journal memo and party stale | Those edits repost too |
+| 9 | Low | A confirmed transfer receipt could not be corrected | Owner can undo a receipt; the transfer returns to in transit |
+
+Noted, not a defect: the clearing account's per currency amounts accumulate by design while its USD balance stays at zero; the UI does not present them as a balance.
