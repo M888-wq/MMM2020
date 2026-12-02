@@ -13,7 +13,10 @@ export function useViewTransitionLocation(opts?: Parameters<typeof useBrowserLoc
   const navigate: Nav = (to, options) => {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
-    if (!doc.startViewTransition || reduce) return browserNavigate(to, options);
+    // The DOM update in a view transition lands a frame later. Redirects (replace) and the sign in steps
+    // (no app shell yet) must switch at once, so nobody types into a page that is about to be replaced.
+    const inApp = Boolean(document.querySelector(".shell"));
+    if (!doc.startViewTransition || reduce || options?.replace || !inApp) return browserNavigate(to, options);
     doc.startViewTransition(() => flushSync(() => browserNavigate(to, options)));
   };
   return [location, navigate];
