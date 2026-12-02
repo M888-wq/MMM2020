@@ -19,16 +19,10 @@ body {
 }
 :lang(ar) body,
 [lang="ar"] {
-  font-family: "IBM Plex Sans Arabic", var(--font-ui);
+  /* SF Arabic on Apple devices through the system font, IBM Plex Sans Arabic elsewhere. */
+  font-family: -apple-system, BlinkMacSystemFont, "IBM Plex Sans Arabic", var(--font-ui);
 }
-/* The steppe at dawn or at night, fixed behind everything (iOS ignores background-attachment: fixed). */
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  background: var(--c-bg) var(--wallpaper) center bottom / cover no-repeat;
-}
+
 h1,
 h2,
 h3 {
@@ -41,7 +35,7 @@ h3 {
 :lang(ar) h1,
 :lang(ar) h2,
 :lang(ar) h3 {
-  font-family: "IBM Plex Sans Arabic", var(--font-display);
+  font-family: -apple-system, BlinkMacSystemFont, "IBM Plex Sans Arabic", var(--font-display);
   font-weight: 600;
 }
 h1 {
@@ -128,8 +122,8 @@ a {
   gap: var(--sp-3);
   padding: var(--sp-2) var(--sp-4);
   background: var(--glass);
-  -webkit-backdrop-filter: blur(16px) saturate(1.2);
-  backdrop-filter: blur(16px) saturate(1.2);
+  -webkit-backdrop-filter: blur(30px) saturate(1.8);
+  backdrop-filter: blur(30px) saturate(1.8);
   border-bottom: 1px solid var(--glass-edge);
 }
 .brand {
@@ -165,8 +159,8 @@ a {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   background: var(--glass);
-  -webkit-backdrop-filter: blur(16px) saturate(1.2);
-  backdrop-filter: blur(16px) saturate(1.2);
+  -webkit-backdrop-filter: blur(30px) saturate(1.8);
+  backdrop-filter: blur(30px) saturate(1.8);
   border-top: 1px solid var(--glass-edge);
 }
 .bottombar a,
@@ -207,10 +201,11 @@ a {
     padding: var(--sp-4) var(--sp-3);
     overflow-y: auto;
     background: var(--glass);
-    -webkit-backdrop-filter: blur(18px) saturate(1.2);
-    backdrop-filter: blur(18px) saturate(1.2);
+    -webkit-backdrop-filter: blur(30px) saturate(1.8);
+    backdrop-filter: blur(30px) saturate(1.8);
     border: 1px solid var(--glass-edge);
     border-radius: var(--radius-lg);
+    box-shadow: inset 0 1px 0 var(--glass-shine), var(--glass-shadow);
   }
   .sidebar a {
     display: flex;
@@ -279,10 +274,11 @@ a {
 /* The one card style: frosted glass over the wallpaper. */
 .card {
   background: var(--glass);
-  -webkit-backdrop-filter: blur(18px) saturate(1.2);
-  backdrop-filter: blur(18px) saturate(1.2);
+  -webkit-backdrop-filter: blur(30px) saturate(1.8);
+  backdrop-filter: blur(30px) saturate(1.8);
   border: 1px solid var(--glass-edge);
   border-radius: var(--radius-lg);
+  box-shadow: inset 0 1px 0 var(--glass-shine), var(--glass-shadow);
   padding: var(--sp-4);
 }
 @media (min-width: 900px) {
@@ -346,8 +342,8 @@ a {
   gap: var(--sp-2);
   min-height: var(--tap);
   min-width: var(--tap);
-  padding: 0 var(--sp-4);
-  border-radius: var(--radius-md);
+  padding: 0 var(--sp-5);
+  border-radius: var(--radius-pill);
   border: 1px solid var(--btn-border);
   background: var(--btn-bg);
   color: var(--btn-fg);
@@ -355,28 +351,32 @@ a {
   font-weight: 500;
   cursor: pointer;
   text-decoration: none;
-  transition: background var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
+  transition:
+    background var(--dur-fast) var(--ease),
+    scale 450ms var(--spring);
 }
 .btn:hover:not(:disabled) {
   --btn-bg: var(--c-surface);
 }
-.btn:active {
-  transform: scale(0.98);
+.btn:active:not(:disabled) {
+  scale: 0.96;
+  transition-duration: var(--dur-fast);
 }
 .btn:disabled {
   opacity: 0.55;
   cursor: not-allowed;
 }
 .btn-primary {
-  --btn-bg: var(--c-primary);
-  --btn-fg: var(--c-on-primary);
-  --btn-border: var(--c-primary);
+  --btn-bg: var(--c-fill);
+  --btn-fg: var(--c-on-fill);
+  --btn-border: var(--c-fill);
   position: relative;
   overflow: hidden;
   font-weight: 600;
   transition:
     background var(--dur-fast) var(--ease),
-    transform var(--dur) var(--ease),
+    translate 450ms var(--spring),
+    scale 450ms var(--spring),
     box-shadow var(--dur) var(--ease);
 }
 /* The one rewarding moment: the main action lifts and a single sheen crosses it on hover. */
@@ -389,23 +389,26 @@ a {
   pointer-events: none;
 }
 .btn-primary:hover:not(:disabled) {
-  --btn-bg: color-mix(in srgb, var(--c-primary) 88%, var(--c-text));
-  transform: translateY(-1px);
-  box-shadow: 0 6px 18px -8px var(--c-primary);
+  --btn-bg: color-mix(in srgb, var(--c-fill) 90%, black);
+  translate: 0 -2px;
+  box-shadow: 0 10px 24px -10px var(--c-fill);
 }
 .btn-primary:hover:not(:disabled)::after {
   transform: translateX(120%);
   transition: transform 520ms var(--ease);
 }
 .btn-primary:active:not(:disabled) {
-  transform: translateY(0) scale(0.98);
+  translate: 0 0;
+  scale: 0.96;
 }
 @media (prefers-reduced-motion: reduce) {
   .btn-primary::after {
     display: none;
   }
-  .btn-primary:hover:not(:disabled) {
-    transform: none;
+  .btn-primary:hover:not(:disabled),
+  .btn:active:not(:disabled) {
+    translate: none;
+    scale: none;
   }
 }
 .btn-danger {
@@ -896,14 +899,15 @@ body {
 /* ---------- charts (palette validated with the dataviz validator, light and dark) ---------- */
 .chart {
   margin: 0;
-  --series-1: #257de0;
-  --series-2: #d9601c;
-  --series-3: #00a383;
+  /* Apple increased contrast blue, orange, green (validated: CVD separation and 3:1 against the surface) */
+  --series-1: #1e6ef4;
+  --series-2: #c55300;
+  --series-3: #008932;
 }
 :root[data-theme="dark"] .chart {
-  --series-1: #338ced;
-  --series-2: #e76624;
-  --series-3: #00a888;
+  --series-1: #0091ff;
+  --series-2: #e87722;
+  --series-3: #28a84a;
 }
 .chart-title {
   font-weight: 600;
@@ -1007,4 +1011,160 @@ body {
   .table {
     font-size: var(--fs-xs);
   }
+}
+
+/* ---------- 3D wallpaper (Wallpaper.tsx) ---------- */
+.wall {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  background: var(--c-bg);
+  perspective: 1000px;
+  --sky-top: #d4e6ff;
+  --sky-bottom: #f6efff;
+  --glow-1: rgb(0 136 255 / 0.32);
+  --glow-2: rgb(97 85 245 / 0.22);
+  --glow-3: rgb(255 45 85 / 0.16);
+  --dune-1: #c9dfff;
+  --dune-2: #dad4ff;
+  --dune-3: #ffdcc4;
+  --dune-4: #ffd0db;
+}
+:root[data-theme="dark"] .wall {
+  --sky-top: #000000;
+  --sky-bottom: #08142b;
+  --glow-1: rgb(0 145 255 / 0.36);
+  --glow-2: rgb(109 124 255 / 0.26);
+  --glow-3: rgb(255 55 95 / 0.18);
+  --dune-1: #0b2552;
+  --dune-2: #1b1a55;
+  --dune-3: #2c1546;
+  --dune-4: #3b1131;
+}
+.wall-stage {
+  position: absolute;
+  inset: -6%;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+  transition: transform 900ms var(--ease);
+}
+.wall-sky {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(var(--sky-top), var(--sky-bottom));
+  transform: translateZ(-400px) scale(1.4);
+}
+.wall-glow {
+  position: absolute;
+  width: 55vmax;
+  height: 55vmax;
+  border-radius: 50%;
+  filter: blur(60px);
+  transform: translateZ(-300px) scale(1.3);
+}
+.wall-glow-1 {
+  background: radial-gradient(closest-side, var(--glow-1), transparent);
+  top: -15%;
+  inset-inline-start: -10%;
+}
+.wall-glow-2 {
+  background: radial-gradient(closest-side, var(--glow-2), transparent);
+  top: -5%;
+  inset-inline-end: -15%;
+}
+.wall-glow-3 {
+  background: radial-gradient(closest-side, var(--glow-3), transparent);
+  top: 25%;
+  inset-inline-start: 35%;
+}
+.wall-dune {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.wall-dune-1 { fill: var(--dune-1); transform: translateZ(-240px) scale(1.24); }
+.wall-dune-2 { fill: var(--dune-2); transform: translateZ(-160px) scale(1.16); }
+.wall-dune-3 { fill: var(--dune-3); transform: translateZ(-80px) scale(1.08); }
+.wall-dune-4 { fill: var(--dune-4); transform: translateZ(0); }
+@media (prefers-reduced-motion: no-preference) {
+  /* The one ambient motion: the coloured light drifts very slowly, like a sky changing. */
+  .wall-glow-1 { animation: drift 38s ease-in-out infinite alternate; }
+  .wall-glow-2 { animation: drift 46s ease-in-out infinite alternate-reverse; }
+  .wall-glow-3 { animation: drift 54s ease-in-out infinite alternate; }
+}
+@keyframes drift {
+  to { translate: 6vmax 4vmax; }
+}
+
+/* ---------- tilt tiles (Tilt.tsx): Apple TV style depth on the key numbers ---------- */
+.tilt {
+  position: relative;
+  transform-style: preserve-3d;
+  transform: perspective(700px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition: transform 600ms var(--spring);
+  border-radius: var(--radius-md);
+  padding: var(--sp-3) var(--sp-4);
+  background: color-mix(in srgb, var(--c-surface) 55%, transparent);
+  border: 1px solid var(--glass-edge);
+}
+.tilt::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(circle at var(--gx, 50%) var(--gy, 0%), rgb(255 255 255 / 0.22), transparent 55%);
+  opacity: var(--shine, 0);
+  transition: opacity var(--dur) var(--ease);
+}
+.tilt > * {
+  transform: translateZ(18px);
+}
+.tilt-row {
+  display: grid;
+  gap: var(--sp-3);
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+}
+
+/* ---------- page transitions (View Transitions API, progressive enhancement) ---------- */
+.main {
+  view-transition-name: page;
+}
+::view-transition-old(page) {
+  animation: page-out 160ms var(--ease) both;
+}
+::view-transition-new(page) {
+  animation: page-in 420ms var(--spring) both;
+}
+@keyframes page-out {
+  to { opacity: 0; scale: 0.985; }
+}
+@keyframes page-in {
+  from { opacity: 0; scale: 0.97; translate: 0 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+  .tilt,
+  .wall-stage {
+    transition: none;
+    transform: none;
+  }
+}
+
+/* ---------- brand mark: a small glossy app icon ---------- */
+.brand-mark {
+  background: linear-gradient(145deg, #1e6ef4, #0057b8 55%, #4b3fd9);
+  color: #ffffff;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.45), 0 4px 10px -4px rgb(0 102 204 / 0.6);
+  transition: rotate 600ms var(--spring), scale 600ms var(--spring);
+}
+.brand:hover .brand-mark {
+  rotate: -8deg;
+  scale: 1.08;
 }

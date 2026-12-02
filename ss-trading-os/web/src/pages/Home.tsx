@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "wouter";
+import { Tilt } from "../components/Tilt.js";
 import { useApp, useLive } from "../state/app.js";
 import { api } from "../lib/api.js";
 import { formatDate, formatDateTime, type FormatPrefs } from "../lib/format.js";
@@ -50,31 +51,31 @@ function CashCard() {
           {t("home.open")}
         </Link>
       </div>
-      <div className="row" style={{ gap: "var(--sp-5)" }}>
-        <div className="kpi">
+      <div className="tilt-row">
+        <Tilt className="kpi">
           <span className="muted">{t("numbers.home.cashAtParallel")}</span>
           <span className="kpi-value" data-testid="kpi-cash">
             {s.accounts.length === 0 ? t("numbers.money.noAccounts") : s.totalUsdAtRate === null ? t("numbers.money.totalMissing", { list: s.missingRateFor.join(", ") }) : usd(s.totalUsdAtRate, prefs)}
           </span>
           {rateDates && <span className="muted" style={{ fontSize: "var(--fs-xs)" }}>{t("numbers.home.rateDates", { list: rateDates })}</span>}
-        </div>
-        <div className="kpi">
+        </Tilt>
+        <Tilt className="kpi">
           <span className="muted">{t("numbers.money.inTransit")}</span>
           <span className="kpi-value">{usd(s.inTransit.bookUsd, prefs)}</span>
-        </div>
+        </Tilt>
         {s.monthToDate && (
-          <div className="kpi">
+          <Tilt className="kpi">
             <span className="muted">{t("numbers.home.spentThisMonth")}</span>
             <span className="kpi-value">{usd(s.monthToDate.expenses, prefs)}</span>
-          </div>
+          </Tilt>
         )}
         {stalePrices > 0 && (
-          <div className="kpi">
+          <Tilt className="kpi">
             <span className="muted">{t("numbers.home.stalePrices")}</span>
             <span className="kpi-value">
               <Link href="/prices">{stalePrices}</Link>
             </span>
-          </div>
+          </Tilt>
         )}
       </div>
     </section>

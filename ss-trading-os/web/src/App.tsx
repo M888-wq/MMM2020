@@ -1,6 +1,7 @@
 import { Component, lazy, Suspense, useEffect, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, Redirect, Route, Switch, useLocation } from "wouter";
+import { Link, Redirect, Route, Router, Switch, useLocation } from "wouter";
+import { useViewTransitionLocation } from "./lib/viewTransitionLocation.js";
 import { AppProvider, useApp } from "./state/app.js";
 import { AppShell } from "./components/AppShell.js";
 import { InvitePage, LoginPage, TotpSetupPage, TotpVerifyPage } from "./pages/Auth.js";
@@ -143,7 +144,9 @@ function Routes() {
 export function App() {
   return (
     <AppProvider>
-      <Routes />
+      <Router hook={useViewTransitionLocation}>
+        <Routes />
+      </Router>
     </AppProvider>
   );
 }

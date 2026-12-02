@@ -27,7 +27,29 @@
   --p-green-700: #047857;
   --p-red-400: #f87171;
   --p-red-700: #b91c1c;
-  /* steppe palette (wallpaper, glass, petrol accent) */
+  /* Apple system colors, Human Interface Guidelines values updated June 2025 (read 2026-12-02 from
+     developer.apple.com/design/human-interface-guidelines/color). Text tones use Apple's increased contrast
+     variants or the deeper tones apple.com itself uses for links, so every pair passes WCAG AA. */
+  --p-apple-gray6: #f2f2f7;
+  --p-apple-gray6-hc: #efeff4;
+  --p-apple-gray4: #d1d1d6;
+  --p-apple-ink: #1d1d1f;
+  --p-apple-gray-hc: #6c6c70;
+  --p-apple-link: #0066cc;
+  --p-apple-orange-text: #a85000;
+  --p-apple-green-text: #007a2e;
+  --p-apple-red-text: #d70015;
+  --p-apple-black: #000000;
+  --p-apple-gray6-dark: #1c1c1e;
+  --p-apple-gray5-dark: #2c2c2e;
+  --p-apple-sep-dark: #38383a;
+  --p-apple-ink-dark: #f5f5f7;
+  --p-apple-gray-dark-hc: #aeaeb2;
+  --p-apple-blue-dark-hc: #5cb8ff;
+  --p-apple-orange-dark-hc: #ffa056;
+  --p-apple-green-dark-hc: #4ad968;
+  --p-apple-red-dark-hc: #ff6165;
+  /* steppe palette (earlier theme, kept for reference) */
   --p-dawn-bg: #ede6da;
   --p-dawn-glass: #fbf8f3;
   --p-dawn-glass-2: #f2ece2;
@@ -47,8 +69,9 @@
   --p-green-800: #065f46;
 
   /* type */
-  --font-display: "IBM Plex Sans", "IBM Plex Sans Arabic", system-ui, sans-serif;
-  --font-ui: "IBM Plex Sans", "IBM Plex Sans Arabic", system-ui, sans-serif;
+  /* San Francisco on Apple devices (it cannot be shipped with the app; the system font is used), IBM Plex elsewhere. */
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "IBM Plex Sans", "IBM Plex Sans Arabic", system-ui, sans-serif;
+  --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "IBM Plex Sans", "IBM Plex Sans Arabic", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
   /* modular scale, ratio 1.2 */
   --fs-xs: 0.78rem;
@@ -66,15 +89,18 @@
   --sp-4: 1rem;
   --sp-5: 1.5rem;
   --sp-6: 2rem;
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 16px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 22px;
+  --radius-pill: 999px;
   --tap: 44px;
   --sidebar-w: 256px;
   --bottombar-h: 64px;
 
   /* motion */
   --ease: cubic-bezier(0.2, 0, 0, 1);
+  /* Gentle spring with a small overshoot, for presses and panels that open (physics-based easing with linear()). */
+  --spring: linear(0, 0.009, 0.035 2.1%, 0.141 4.4%, 0.281 6.7%, 0.723 12.9%, 0.938 16.7%, 1.017 19.4%, 1.077 22.4%, 1.101 25.5%, 1.096 28.9%, 1.065 33.2%, 1.008 41.5%, 0.99 47.5%, 0.995 57.3%, 1.001 72.4%, 1);
   --dur-fast: 120ms;
   --dur: 180ms;
 }
@@ -82,40 +108,46 @@
 :root,
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --c-bg: var(--p-night-bg);
-  --c-surface: var(--p-night-glass);
-  --c-surface-2: var(--p-night-glass-2);
-  --c-border: var(--p-night-line);
-  --c-text: var(--p-night-ink);
-  --c-text-muted: var(--p-night-ink-muted);
-  --c-primary: var(--p-petrol-300);
-  --c-on-primary: var(--p-petrol-950);
-  --c-warn: var(--p-amber-400);
-  --c-ok: var(--p-green-400);
-  --c-danger: var(--p-red-400);
-  --c-focus: var(--p-petrol-300);
-  --glass: rgb(22 33 42 / 0.8);
-  --glass-edge: rgb(255 255 255 / 0.07);
-  --wallpaper: url("/wallpaper-night.svg");
+  --c-bg: var(--p-apple-black);
+  --c-surface: var(--p-apple-gray6-dark);
+  --c-surface-2: var(--p-apple-gray5-dark);
+  --c-border: var(--p-apple-sep-dark);
+  --c-text: var(--p-apple-ink-dark);
+  --c-text-muted: var(--p-apple-gray-dark-hc);
+  --c-primary: var(--p-apple-blue-dark-hc);
+  --c-on-primary: var(--p-apple-black);
+  --c-fill: var(--p-apple-link);
+  --c-on-fill: var(--p-paper-0);
+  --c-warn: var(--p-apple-orange-dark-hc);
+  --c-ok: var(--p-apple-green-dark-hc);
+  --c-danger: var(--p-apple-red-dark-hc);
+  --c-focus: var(--p-apple-blue-dark-hc);
+  --glass: rgb(28 28 30 / 0.72);
+  --glass-edge: rgb(255 255 255 / 0.1);
+  --glass-shine: rgb(255 255 255 / 0.08);
+  --glass-shadow: 0 10px 40px -12px rgb(0 0 0 / 0.7);
 }
 
 :root[data-theme="light"] {
   color-scheme: light;
-  --c-bg: var(--p-dawn-bg);
-  --c-surface: var(--p-dawn-glass);
-  --c-surface-2: var(--p-dawn-glass-2);
-  --c-border: var(--p-dawn-line);
-  --c-text: var(--p-dawn-ink);
-  --c-text-muted: var(--p-dawn-ink-muted);
-  --c-primary: var(--p-petrol-700);
+  --c-bg: var(--p-apple-gray6);
+  --c-surface: var(--p-paper-0);
+  --c-surface-2: var(--p-apple-gray6-hc);
+  --c-border: var(--p-apple-gray4);
+  --c-text: var(--p-apple-ink);
+  --c-text-muted: var(--p-apple-gray-hc);
+  --c-primary: var(--p-apple-link);
   --c-on-primary: var(--p-paper-0);
-  --c-warn: var(--p-amber-800);
-  --c-ok: var(--p-green-800);
-  --c-danger: var(--p-red-700);
-  --c-focus: var(--p-petrol-700);
-  --glass: rgb(251 248 243 / 0.84);
-  --glass-edge: rgb(255 255 255 / 0.6);
-  --wallpaper: url("/wallpaper-day.svg");
+  --c-fill: var(--p-apple-link);
+  --c-on-fill: var(--p-paper-0);
+  --c-warn: var(--p-apple-orange-text);
+  --c-ok: var(--p-apple-green-text);
+  --c-danger: var(--p-apple-red-text);
+  --c-focus: var(--p-apple-link);
+  --glass: rgb(255 255 255 / 0.75);
+  --glass-edge: rgb(255 255 255 / 0.7);
+  --glass-shine: rgb(255 255 255 / 0.9);
+  --glass-shadow: 0 10px 40px -14px rgb(30 40 80 / 0.25);
 }
 
 @media (prefers-reduced-motion: reduce) {

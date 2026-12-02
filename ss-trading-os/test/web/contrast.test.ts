@@ -55,6 +55,7 @@ const TEXT_PAIRS: [string, string][] = [
   ["--c-primary", "--c-bg"],
   ["--c-primary", "--c-surface"],
   ["--c-on-primary", "--c-primary"],
+  ["--c-on-fill", "--c-fill"],
   ["--c-warn", "--c-surface"],
   ["--c-ok", "--c-surface"],
   ["--c-danger", "--c-surface"],

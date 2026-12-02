@@ -198,7 +198,7 @@ Versions below were read from the npm registry on 2026-12-01 and must be re-chec
 
 ## ADR-024: Desktop design: frosted glass over a steppe wallpaper
 
-- **Status:** ACCEPTED 2026-12-02. Direction from Marc: "frosted glass over a desert wallpaper", a real type scale, one card style, actions at the top, a rewarding main button, the Cmd K palette, and none of the generic "AI dashboard" look.
+- **Status:** SUPERSEDED the same day by ADR-025 (colors, type and motion); the layout, grouping and glass card decisions still hold. Direction from Marc: "frosted glass over a desert wallpaper", a real type scale, one card style, actions at the top, a rewarding main button, the Cmd K palette, and none of the generic "AI dashboard" look.
 - **Decision:**
   - The wallpaper is a hand drawn SVG of layered dunes, dawn in the light theme and night in the dark theme. It is self hosted, so it is free and works offline.
   - Every panel is one card style: translucent glass with a blur. Where the browser cannot blur, solid panels are used instead.
@@ -208,3 +208,23 @@ Versions below were read from the npm registry on 2026-12-01 and must be re-chec
   - Each page has its title and date on the start side and its actions on the end side.
   - Only the main button has hover motion: a lift and a single sheen. It is off when the device asks for reduced motion.
 - **Accessibility:** token pairs are tested at WCAG AA. Glass contrast was computed against the darkest and lightest points of both wallpapers, and every text color stays at or above 4.5:1. That is why the night glass is 80% opaque, not 74%. Axe scans pass on every screen in both languages, on phone and desktop.
+
+## ADR-025: Apple color system, 3D wallpaper and motion
+
+- **Status:** ACCEPTED 2026-12-02. Marc asked for "the color themes of Apple", animations and 3D design.
+- **Source of the colors:** Apple's Human Interface Guidelines color page (the June 2025 update), read on 2026-12-02 from Apple's own data file. Values used:
+  - Gray 6 #F2F2F7 and #1C1C1E, separators, system blue #0088FF (light) and #0091FF (dark).
+  - Apple's increased contrast variants: blue #1E6EF4 and #5CB8FF, orange #C55300 and #FFA056, green #008932 and #4AD968, red #FF6165, gray #6C6C70 and #AEAEB2.
+- **Where we depart from Apple's defaults, and why:**
+  - Apple's standard blue with white text is 3.5:1, and its light increased contrast colors reach 4.5:1 only on pure white. Text tones therefore use the deeper values apple.com itself uses: link blue #0066CC, red #D70015, plus orange #A85000 and green #007A2E.
+  - Filled buttons are #0066CC with white text (5.6:1).
+  - Every pair passes WCAG AA, including on the glass over the brightest and darkest parts of the wallpaper (computed; light glass is 75% opaque because 72% left gray text at 4.49:1).
+- **Type:** San Francisco through the system font on Apple devices (it cannot be shipped with the app under Apple's font license), IBM Plex Sans and Plex Sans Arabic elsewhere.
+- **Shape and material:** capsule buttons, 22 px card corners, "glass" panels with a 30 px blur, saturation, a light top edge and a soft shadow.
+- **3D and motion:**
+  - **Wallpaper:** a 3D scene (sky, three slowly drifting Apple colored lights, four dune layers at different depths) that tilts a few degrees towards the mouse, like Apple TV parallax.
+  - **Key numbers:** tiles that lean towards the pointer with a moving highlight.
+  - **Pages:** cross fade and settle with a small spring (View Transitions API, falls back to instant).
+  - **Buttons:** spring on press; the main button lifts on hover.
+  - **Accessibility:** all motion is off when the device asks for reduced motion. Parallax and tilt are mouse and trackpad only, so phones stay static and save battery.
+- **Charts:** Apple blue, orange and green (increased contrast in light, deepened in dark), validated for colorblind separation and 3:1 against the surface.

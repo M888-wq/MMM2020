@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
+import { Tilt } from "../components/Tilt.js";
 import { useApp } from "../state/app.js";
 import { can } from "../../../shared/permissions.js";
 import { FOREIGN_CURRENCIES, RATE_TYPES, normalizeRate, type RateType } from "../../../shared/money.js";
@@ -70,23 +71,23 @@ export function RatesPage() {
           <p className="muted">{t("numbers.rates.noData", { currency: quote })}</p>
         ) : (
           <>
-            <div className="row" style={{ gap: "var(--sp-5)" }}>
-              <div className="kpi">
+            <div className="tilt-row">
+              <Tilt className="kpi">
                 <span className="muted">{t("numbers.rateTypes.official_cbs")}</span>
                 <span className="kpi-value">{lastOff ? fmt(lastOff.y) : t("common.missing")}</span>
                 {lastOff && <span className="muted">{formatDate(lastOff.x, prefs)}</span>}
-              </div>
-              <div className="kpi">
+              </Tilt>
+              <Tilt className="kpi">
                 <span className="muted">{t("numbers.rateTypes.parallel")}</span>
                 <span className="kpi-value">{lastPar ? fmt(lastPar.y) : t("common.missing")}</span>
                 {lastPar && <span className="muted">{formatDate(lastPar.x, prefs)}</span>}
-              </div>
-              <div className="kpi">
+              </Tilt>
+              <Tilt className="kpi">
                 <span className="muted">{t("numbers.rates.gap")}</span>
                 <span className="kpi-value" data-testid="rate-gap">
                   {gap === null ? t("common.missing") : `${formatNumber(gap, prefs, { maximumFractionDigits: 1, signDisplay: "always" })}%`}
                 </span>
-              </div>
+              </Tilt>
             </div>
             <LineChart
               title={t("numbers.rates.chartTitle", { currency: quote })}
