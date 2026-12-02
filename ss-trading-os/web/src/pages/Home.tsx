@@ -3,7 +3,10 @@ import { useTranslation } from "react-i18next";
 import { Link } from "wouter";
 import { useApp, useLive } from "../state/app.js";
 import { api } from "../lib/api.js";
-import { formatDate, formatDateTime } from "../lib/format.js";
+import { formatDate, formatDateTime, type FormatPrefs } from "../lib/format.js";
+
+const formatDateLong = (p: FormatPrefs) =>
+  new Intl.DateTimeFormat(p.language === "ar" ? `ar-SY-u-nu-${p.digits}` : `en-US-u-nu-${p.digits}`, { dateStyle: "full", timeZone: p.timeZone, calendar: "gregory" }).format(new Date());
 import { partyName, today, useParties } from "../lib/data.js";
 import { Icon } from "../components/Icon.js";
 import { alertText } from "../lib/alerts.js";
@@ -162,7 +165,26 @@ export function HomePage() {
   return (
     <div className="stack">
       <div className="page-head">
-        <h1>{t("home.greeting", { name: me?.displayName ?? "" })}</h1>
+        <div>
+          <h1>{t("nav.home")}</h1>
+          <p className="page-sub">{formatDateLong(prefs)}</p>
+        </div>
+        <div className="page-actions" role="group" aria-label={t("home.quickActions")}>
+          <Link href="/visits" className="btn btn-primary">
+            <Icon name="plus" /> {t("home.logVisit")}
+          </Link>
+          {can(me?.role, "expenses", "create") && (
+            <Link href="/money" className="btn">
+              {t("numbers.expenses.add")}
+            </Link>
+          )}
+          <Link href="/parties/new" className="btn">
+            {t("crm.newParty")}
+          </Link>
+          <Link href="/tasks?new=1" className="btn">
+            {t("tasks.new")}
+          </Link>
+        </div>
       </div>
 
       {offline && (
@@ -171,23 +193,6 @@ export function HomePage() {
           <p>{t("errors.offline")}</p>
         </div>
       )}
-
-      <section className="card" aria-labelledby="qa-h">
-        <h2 id="qa-h" className="visually-hidden">
-          {t("home.quickActions")}
-        </h2>
-        <div className="row" style={{ gap: "var(--sp-2)" }}>
-          <Link href="/visits" className="btn btn-primary">
-            <Icon name="plus" /> {t("home.logVisit")}
-          </Link>
-          <Link href="/parties/new" className="btn">
-            {t("crm.newParty")}
-          </Link>
-          <Link href="/tasks?new=1" className="btn">
-            {t("tasks.new")}
-          </Link>
-        </div>
-      </section>
 
       <section className="card" aria-labelledby="alerts-h">
         <h2 id="alerts-h">{t("home.alerts")}</h2>

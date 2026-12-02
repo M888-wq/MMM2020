@@ -56,7 +56,7 @@ export function applyTheme(theme: "dark" | "light"): void {
   root.dataset.themeSwitching = "";
   root.dataset.theme = theme;
   requestAnimationFrame(() => requestAnimationFrame(() => delete root.dataset.themeSwitching));
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#0B0F14" : "#F7F9FB");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#0F171E" : "#EDE6DA");
 }
 
 interface ToastItem {

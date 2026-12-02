@@ -11,7 +11,7 @@ import { generate } from "otplib";
 // at the parallel rate (entered offline on a phone) shows correctly in USD reports with its rate label.
 const PORT = 8097;
 const BASE = `http://localhost:${PORT}`;
-const SHOTS = process.env.SSTOS_SCREENSHOTS ? "docs/screenshots/m2" : null;
+const SHOTS = process.env.SSTOS_SCREENSHOTS ? (process.env.SSTOS_DESKTOP ? "docs/screenshots/desktop" : "docs/screenshots/m2") : null;
 let server: ChildProcess;
 let dataDir: string;
 let inviteUrl: string;
@@ -49,7 +49,7 @@ async function axe(page: Page) {
 async function shot(page: Page, name: string) {
   if (!SHOTS) return;
   mkdirSync(SHOTS, { recursive: true });
-  await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
+  await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: !process.env.SSTOS_DESKTOP });
 }
 
 const step = (s: string) => console.log(`[m2 step] ${s} at ${new Date().toISOString()}`);
@@ -65,7 +65,7 @@ test("M2 acceptance: offline SYP expense at the parallel rate shows correctly in
   await page.getByLabel("6 digit code").fill(await generate({ secret }));
   await page.getByRole("button", { name: "Confirm" }).click();
   await page.getByRole("button", { name: "I saved these codes" }).click();
-  await expect(page.getByRole("heading", { name: /Hello/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Command Center", level: 1 })).toBeVisible();
   await expect(page.locator('[data-code="agreement_unsigned"]')).toBeVisible();
 
   step("exchange rate");
@@ -167,5 +167,24 @@ test("M2 acceptance: offline SYP expense at the parallel rate shows correctly in
     await page.waitForTimeout(400);
     await axe(page);
     await shot(page, `${name}-ar`);
+  }
+
+  if (process.env.SSTOS_DESKTOP) {
+    step("light theme review");
+    await page.goto(`${BASE}/settings`);
+    await page.getByRole("button", { name: "English" }).click();
+    await page.getByRole("button", { name: "Light" }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    await page.waitForTimeout(800);
+    for (const [path, name] of [
+      ["/", "home"],
+      ["/money", "money"],
+      ["/books", "books"],
+    ] as const) {
+      await page.goto(`${BASE}${path}`);
+      await page.waitForTimeout(400);
+      await axe(page);
+      await shot(page, `${name}-light-en`);
+    }
   }
 });

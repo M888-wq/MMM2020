@@ -10,6 +10,7 @@ html {
 body {
   margin: 0;
   background: var(--c-bg);
+  isolation: isolate;
   color: var(--c-text);
   font-family: var(--font-ui);
   font-size: var(--fs-md);
@@ -20,12 +21,22 @@ body {
 [lang="ar"] {
   font-family: "IBM Plex Sans Arabic", var(--font-ui);
 }
+/* The steppe at dawn or at night, fixed behind everything (iOS ignores background-attachment: fixed). */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--c-bg) var(--wallpaper) center bottom / cover no-repeat;
+}
 h1,
 h2,
 h3 {
   font-family: var(--font-display);
   line-height: 1.2;
   margin: 0 0 var(--sp-3);
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 :lang(ar) h1,
 :lang(ar) h2,
@@ -34,10 +45,15 @@ h3 {
   font-weight: 600;
 }
 h1 {
-  font-size: var(--fs-xl);
+  font-size: var(--fs-2xl);
 }
 h2 {
   font-size: var(--fs-lg);
+}
+@media (min-width: 900px) {
+  h1 {
+    font-size: var(--fs-3xl);
+  }
 }
 h3 {
   font-size: var(--fs-md);
@@ -53,7 +69,11 @@ a {
   outline-offset: 2px;
   border-radius: var(--radius-sm);
 }
-.num,
+/* Amounts use aligned digits in the text face; the monospace face is kept for codes and keys. */
+.num {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
 .mono {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
@@ -95,7 +115,7 @@ a {
 .main {
   padding: var(--sp-4);
   padding-bottom: calc(var(--bottombar-h) + var(--sp-5) + env(safe-area-inset-bottom));
-  max-width: 1100px;
+  max-width: 1320px;
   width: 100%;
   margin-inline: auto;
 }
@@ -107,9 +127,10 @@ a {
   align-items: center;
   gap: var(--sp-3);
   padding: var(--sp-2) var(--sp-4);
-  background: color-mix(in srgb, var(--c-bg) 92%, transparent);
-  backdrop-filter: blur(8px);
-  border-bottom: 1px solid var(--c-border);
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(16px) saturate(1.2);
+  backdrop-filter: blur(16px) saturate(1.2);
+  border-bottom: 1px solid var(--glass-edge);
 }
 .brand {
   font-family: var(--font-display);
@@ -143,8 +164,10 @@ a {
   padding-bottom: env(safe-area-inset-bottom);
   display: grid;
   grid-template-columns: repeat(5, 1fr);
-  background: var(--c-surface);
-  border-top: 1px solid var(--c-border);
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(16px) saturate(1.2);
+  backdrop-filter: blur(16px) saturate(1.2);
+  border-top: 1px solid var(--glass-edge);
 }
 .bottombar a,
 .bottombar button {
@@ -177,11 +200,17 @@ a {
     flex-direction: column;
     gap: var(--sp-1);
     position: sticky;
-    top: 0;
-    height: 100dvh;
+    top: var(--sp-3);
+    height: calc(100dvh - 2 * var(--sp-3));
+    margin: var(--sp-3);
+    margin-inline-end: 0;
     padding: var(--sp-4) var(--sp-3);
-    background: var(--c-surface);
-    border-inline-end: 1px solid var(--c-border);
+    overflow-y: auto;
+    background: var(--glass);
+    -webkit-backdrop-filter: blur(18px) saturate(1.2);
+    backdrop-filter: blur(18px) saturate(1.2);
+    border: 1px solid var(--glass-edge);
+    border-radius: var(--radius-lg);
   }
   .sidebar a {
     display: flex;
@@ -199,10 +228,47 @@ a {
   }
   .sidebar a[aria-current="page"] {
     background: var(--c-surface-2);
-    color: var(--c-primary);
+    color: var(--c-text);
+    font-weight: 600;
+    box-shadow: inset 3px 0 0 var(--c-primary);
+  }
+  [dir="rtl"] .sidebar a[aria-current="page"] {
+    box-shadow: inset -3px 0 0 var(--c-primary);
+  }
+  .topbar {
+    background: transparent;
+    border-bottom: 0;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    padding-top: var(--sp-3);
+  }
+  .topbar > .brand {
+    display: none;
   }
   .bottombar {
     display: none;
+  }
+  .nav-group {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-top: var(--sp-3);
+  }
+  .nav-group-label {
+    padding-inline: var(--sp-3);
+    margin-bottom: var(--sp-1);
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    color: var(--c-text-muted);
+  }
+  .sidebar a {
+    min-height: 38px;
+  }
+  /* Forms read left to right on a wide screen: the main button sits at the end of the form, not across it. */
+  .stack > .btn-primary:not(.btn-block),
+  form.stack > .btn:not(.btn-block) {
+    align-self: flex-start;
+    min-width: 160px;
   }
   .main {
     padding: var(--sp-5) var(--sp-6);
@@ -210,11 +276,27 @@ a {
 }
 
 /* ---------- surfaces ---------- */
+/* The one card style: frosted glass over the wallpaper. */
 .card {
-  background: var(--c-surface);
-  border: 1px solid var(--c-border);
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  backdrop-filter: blur(18px) saturate(1.2);
+  border: 1px solid var(--glass-edge);
   border-radius: var(--radius-lg);
   padding: var(--sp-4);
+}
+@media (min-width: 900px) {
+  .card {
+    padding: var(--sp-5);
+  }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .card,
+  .sidebar,
+  .topbar,
+  .bottombar {
+    background: var(--c-surface);
+  }
 }
 .stack {
   display: flex;
@@ -243,6 +325,15 @@ a {
 .page-head h1 {
   margin: 0;
 }
+.page-head .page-sub {
+  margin: var(--sp-1) 0 0;
+  color: var(--c-text-muted);
+}
+.page-actions {
+  display: flex;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
 
 /* ---------- buttons ---------- */
 .btn {
@@ -266,6 +357,9 @@ a {
   text-decoration: none;
   transition: background var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
 }
+.btn:hover:not(:disabled) {
+  --btn-bg: var(--c-surface);
+}
 .btn:active {
   transform: scale(0.98);
 }
@@ -277,6 +371,42 @@ a {
   --btn-bg: var(--c-primary);
   --btn-fg: var(--c-on-primary);
   --btn-border: var(--c-primary);
+  position: relative;
+  overflow: hidden;
+  font-weight: 600;
+  transition:
+    background var(--dur-fast) var(--ease),
+    transform var(--dur) var(--ease),
+    box-shadow var(--dur) var(--ease);
+}
+/* The one rewarding moment: the main action lifts and a single sheen crosses it on hover. */
+.btn-primary::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.28) 50%, transparent 65%);
+  transform: translateX(-120%);
+  pointer-events: none;
+}
+.btn-primary:hover:not(:disabled) {
+  --btn-bg: color-mix(in srgb, var(--c-primary) 88%, var(--c-text));
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px -8px var(--c-primary);
+}
+.btn-primary:hover:not(:disabled)::after {
+  transform: translateX(120%);
+  transition: transform 520ms var(--ease);
+}
+.btn-primary:active:not(:disabled) {
+  transform: translateY(0) scale(0.98);
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn-primary::after {
+    display: none;
+  }
+  .btn-primary:hover:not(:disabled) {
+    transform: none;
+  }
 }
 .btn-danger {
   --btn-fg: var(--c-danger);

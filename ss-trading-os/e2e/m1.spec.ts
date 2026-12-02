@@ -71,7 +71,7 @@ test("M1 acceptance: seed suppliers screened, offline garage visit in under 30 s
   await page.getByLabel("6 digit code").fill(await generate({ secret }));
   await page.getByRole("button", { name: "Confirm" }).click();
   await page.getByRole("button", { name: "I saved these codes" }).click();
-  await expect(page.getByRole("heading", { name: /Hello/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Command Center", level: 1 })).toBeVisible();
 
   // Supplier pipeline: all 8 seed suppliers in "Contacted".
   console.log(`[m1 step] supplier pipeline at ${new Date().toISOString()}`);

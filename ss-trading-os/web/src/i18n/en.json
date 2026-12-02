@@ -22,7 +22,13 @@
     "prices": "Market prices",
     "rates": "Exchange rates",
     "books": "Books",
-    "partners": "Partners"
+    "partners": "Partners",
+    "groups": {
+      "today": "Today",
+      "money": "Money and prices",
+      "deals": "Deals and compliance",
+      "system": "System"
+    }
   },
   "common": {
     "save": "Save",
@@ -87,7 +93,6 @@
   },
   "home": {
     "title": "Command Center",
-    "greeting": "Hello, {{name}}",
     "today": "Today",
     "alerts": "Alerts",
     "noAlerts": "No alerts.",

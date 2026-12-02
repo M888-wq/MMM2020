@@ -27,17 +27,37 @@
   --p-green-700: #047857;
   --p-red-400: #f87171;
   --p-red-700: #b91c1c;
+  /* steppe palette (wallpaper, glass, petrol accent) */
+  --p-dawn-bg: #ede6da;
+  --p-dawn-glass: #fbf8f3;
+  --p-dawn-glass-2: #f2ece2;
+  --p-dawn-line: #d9cdbb;
+  --p-dawn-ink: #1d2328;
+  --p-dawn-ink-muted: #545f69;
+  --p-petrol-700: #0b5d5b;
+  --p-night-bg: #0f171e;
+  --p-night-glass: #16212a;
+  --p-night-glass-2: #1d2a34;
+  --p-night-line: #2f3f4b;
+  --p-night-ink: #e8edf0;
+  --p-night-ink-muted: #a0aeb9;
+  --p-petrol-300: #5fc4b8;
+  --p-petrol-950: #062724;
+  --p-amber-800: #92400e;
+  --p-green-800: #065f46;
 
   /* type */
-  --font-display: "Space Grotesk", "IBM Plex Sans Arabic", system-ui, sans-serif;
+  --font-display: "IBM Plex Sans", "IBM Plex Sans Arabic", system-ui, sans-serif;
   --font-ui: "IBM Plex Sans", "IBM Plex Sans Arabic", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
-  --fs-xs: 0.75rem;
+  /* modular scale, ratio 1.2 */
+  --fs-xs: 0.78rem;
   --fs-sm: 0.875rem;
   --fs-md: 1rem;
-  --fs-lg: 1.25rem;
-  --fs-xl: 1.625rem;
-  --fs-2xl: 2.125rem;
+  --fs-lg: 1.2rem;
+  --fs-xl: 1.44rem;
+  --fs-2xl: 1.728rem;
+  --fs-3xl: 2.074rem;
 
   /* space and shape */
   --sp-1: 0.25rem;
@@ -48,9 +68,9 @@
   --sp-6: 2rem;
   --radius-sm: 6px;
   --radius-md: 10px;
-  --radius-lg: 14px;
+  --radius-lg: 16px;
   --tap: 44px;
-  --sidebar-w: 248px;
+  --sidebar-w: 256px;
   --bottombar-h: 64px;
 
   /* motion */
@@ -62,34 +82,40 @@
 :root,
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --c-bg: var(--p-ink-950);
-  --c-surface: var(--p-ink-900);
-  --c-surface-2: var(--p-ink-850);
-  --c-border: var(--p-ink-700);
-  --c-text: var(--p-ink-100);
-  --c-text-muted: var(--p-ink-300);
-  --c-primary: var(--p-cyan-400);
-  --c-on-primary: var(--p-cyan-950);
+  --c-bg: var(--p-night-bg);
+  --c-surface: var(--p-night-glass);
+  --c-surface-2: var(--p-night-glass-2);
+  --c-border: var(--p-night-line);
+  --c-text: var(--p-night-ink);
+  --c-text-muted: var(--p-night-ink-muted);
+  --c-primary: var(--p-petrol-300);
+  --c-on-primary: var(--p-petrol-950);
   --c-warn: var(--p-amber-400);
   --c-ok: var(--p-green-400);
   --c-danger: var(--p-red-400);
-  --c-focus: var(--p-cyan-400);
+  --c-focus: var(--p-petrol-300);
+  --glass: rgb(22 33 42 / 0.8);
+  --glass-edge: rgb(255 255 255 / 0.07);
+  --wallpaper: url("/wallpaper-night.svg");
 }
 
 :root[data-theme="light"] {
   color-scheme: light;
-  --c-bg: var(--p-paper-50);
-  --c-surface: var(--p-paper-0);
-  --c-surface-2: #eef2f6;
-  --c-border: var(--p-paper-200);
-  --c-text: var(--p-slate-900);
-  --c-text-muted: var(--p-slate-600);
-  --c-primary: var(--p-cyan-700);
+  --c-bg: var(--p-dawn-bg);
+  --c-surface: var(--p-dawn-glass);
+  --c-surface-2: var(--p-dawn-glass-2);
+  --c-border: var(--p-dawn-line);
+  --c-text: var(--p-dawn-ink);
+  --c-text-muted: var(--p-dawn-ink-muted);
+  --c-primary: var(--p-petrol-700);
   --c-on-primary: var(--p-paper-0);
-  --c-warn: var(--p-amber-700);
-  --c-ok: var(--p-green-700);
+  --c-warn: var(--p-amber-800);
+  --c-ok: var(--p-green-800);
   --c-danger: var(--p-red-700);
-  --c-focus: var(--p-cyan-700);
+  --c-focus: var(--p-petrol-700);
+  --glass: rgb(251 248 243 / 0.84);
+  --glass-edge: rgb(255 255 255 / 0.6);
+  --wallpaper: url("/wallpaper-day.svg");
 }
 
 @media (prefers-reduced-motion: reduce) {

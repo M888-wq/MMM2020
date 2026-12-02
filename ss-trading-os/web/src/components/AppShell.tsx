@@ -8,31 +8,34 @@ import { Icon, type IconName } from "./Icon.js";
 import { SyncIndicator } from "./SyncIndicator.js";
 import { CommandPalette } from "./CommandPalette.js";
 
+export type NavGroup = "today" | "money" | "deals" | "system";
 interface NavItem {
   href: string;
   label: string;
   icon: IconName;
+  group: NavGroup;
 }
+export const NAV_GROUPS: NavGroup[] = ["today", "money", "deals", "system"];
 
 /** Every page in the menu, filtered by role. The phone bottom bar shows the first four plus "More". */
 export function navItems(t: TFunction, role: Role | undefined): NavItem[] {
   const items: (NavItem & { show?: boolean })[] = [
-    { href: "/", label: t("nav.home"), icon: "home" },
-    { href: "/parties", label: t("nav.parties"), icon: "parties", show: can(role, "parties", "read") },
-    { href: "/visits", label: t("nav.visits"), icon: "visits", show: can(role, "interactions", "create") },
-    { href: "/tasks", label: t("nav.tasks"), icon: "tasks", show: can(role, "tasks", "read") },
-    { href: "/money", label: t("nav.money"), icon: "money", show: can(role, "expenses", "read") },
-    { href: "/pipeline/sales", label: t("nav.pipeline"), icon: "pipeline", show: can(role, "parties", "read") },
-    { href: "/prices", label: t("nav.prices"), icon: "prices", show: can(role, "catalog", "read") },
-    { href: "/rates", label: t("nav.rates"), icon: "rates", show: can(role, "rates", "read") },
-    { href: "/books", label: t("nav.books"), icon: "books", show: can(role, "ledger", "read") },
-    { href: "/partners", label: t("nav.partners"), icon: "partners", show: can(role, "partners", "read") },
-    { href: "/compliance", label: t("nav.compliance"), icon: "compliance", show: can(role, "screenings", "read") },
-    { href: "/research", label: t("nav.research"), icon: "research", show: can(role, "research", "read") },
-    { href: "/templates", label: t("nav.templates"), icon: "templates", show: can(role, "templates", "read") },
-    { href: "/health", label: t("nav.health"), icon: "health", show: can(role, "health", "read") },
-    { href: "/settings", label: t("nav.settings"), icon: "settings" },
-    { href: "/design", label: t("nav.design"), icon: "design" },
+    { group: "today", href: "/", label: t("nav.home"), icon: "home" },
+    { group: "today", href: "/parties", label: t("nav.parties"), icon: "parties", show: can(role, "parties", "read") },
+    { group: "today", href: "/visits", label: t("nav.visits"), icon: "visits", show: can(role, "interactions", "create") },
+    { group: "today", href: "/tasks", label: t("nav.tasks"), icon: "tasks", show: can(role, "tasks", "read") },
+    { group: "money", href: "/money", label: t("nav.money"), icon: "money", show: can(role, "expenses", "read") },
+    { group: "money", href: "/prices", label: t("nav.prices"), icon: "prices", show: can(role, "catalog", "read") },
+    { group: "money", href: "/rates", label: t("nav.rates"), icon: "rates", show: can(role, "rates", "read") },
+    { group: "money", href: "/books", label: t("nav.books"), icon: "books", show: can(role, "ledger", "read") },
+    { group: "money", href: "/partners", label: t("nav.partners"), icon: "partners", show: can(role, "partners", "read") },
+    { group: "deals", href: "/pipeline/sales", label: t("nav.pipeline"), icon: "pipeline", show: can(role, "parties", "read") },
+    { group: "deals", href: "/compliance", label: t("nav.compliance"), icon: "compliance", show: can(role, "screenings", "read") },
+    { group: "deals", href: "/research", label: t("nav.research"), icon: "research", show: can(role, "research", "read") },
+    { group: "deals", href: "/templates", label: t("nav.templates"), icon: "templates", show: can(role, "templates", "read") },
+    { group: "system", href: "/health", label: t("nav.health"), icon: "health", show: can(role, "health", "read") },
+    { group: "system", href: "/settings", label: t("nav.settings"), icon: "settings" },
+    { group: "system", href: "/design", label: t("nav.design"), icon: "design" },
   ];
   return items.filter((i) => i.show !== false);
 }
@@ -63,12 +66,23 @@ export function AppShell({ children }: { children: ReactNode }) {
             </span>
             <span>SS Trading</span>
           </Link>
-          {items.map((i) => (
-            <Link key={i.href} href={i.href} aria-current={current(i.href)}>
-              <Icon name={i.icon} />
-              {i.label}
-            </Link>
-          ))}
+          {NAV_GROUPS.map((g) => {
+            const inGroup = items.filter((i) => i.group === g);
+            if (inGroup.length === 0) return null;
+            return (
+              <div key={g} className="nav-group" role="group" aria-labelledby={`nav-g-${g}`}>
+                <span className="nav-group-label" id={`nav-g-${g}`}>
+                  {t(`nav.groups.${g}`)}
+                </span>
+                {inGroup.map((i) => (
+                  <Link key={i.href} href={i.href} aria-current={current(i.href)}>
+                    <Icon name={i.icon} />
+                    {i.label}
+                  </Link>
+                ))}
+              </div>
+            );
+          })}
         </nav>
         <div>
           <header className="topbar">

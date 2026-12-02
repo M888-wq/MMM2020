@@ -80,7 +80,7 @@ test("onboarding, Arabic RTL, offline tasks that sync exactly once", async ({ pa
   await page.getByRole("button", { name: "حفظت الرموز" }).click();
 
   // Command Center in Arabic.
-  await expect(page.getByRole("heading", { name: "مرحباً Marc Sakr" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "لوحة القيادة", level: 1 })).toBeVisible();
   await expect(page.getByText("اتفاقية الشراكة: غير موقّعة")).toBeVisible();
   await expect(page.getByTestId("sync-indicator")).toHaveAttribute("data-state", "synced");
   await axe(page);
@@ -155,7 +155,7 @@ async function signInWithRecovery(page: Page, code: string) {
   await page.getByRole("button", { name: "Use a recovery code instead" }).click();
   await page.getByLabel("Recovery code").fill(code);
   await page.getByRole("button", { name: "Confirm" }).click();
-  await expect(page.getByRole("heading", { name: /Hello/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Command Center", level: 1 })).toBeVisible();
   // A real first install caches itself in the background; tests wait for that before going offline.
   await page.evaluate(() => navigator.serviceWorker.ready);
 }
