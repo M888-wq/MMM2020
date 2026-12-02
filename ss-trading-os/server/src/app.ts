@@ -93,7 +93,8 @@ export function createApp(deps: AppDeps) {
   const app = new Hono<Env>();
   const routes: RouteDef[] = [];
   const authLimiter = rateLimiter(30, 60_000);
-  const secureCookie = Boolean(cfg.tls);
+  // HTTPS either here (LAN certificate) or in front of us (a tunnel serving the public https:// address).
+  const secureCookie = Boolean(cfg.tls) || cfg.publicUrl.startsWith("https://");
   // __Host- prefix (browser enforced: Secure, no Domain, Path=/) whenever HTTPS is on.
   const cookieName = secureCookie ? `__Host-${SESSION_COOKIE}` : SESSION_COOKIE;
 
@@ -346,7 +347,7 @@ export function createApp(deps: AppDeps) {
       backups: backupStatus(db, cfg),
       devices,
       remoteAccess: { mode: "lan_only", note: "Remote access is off by decision (ADR-005). LAN only." },
-      tls: Boolean(cfg.tls),
+      tls: secureCookie,
     });
   });
 

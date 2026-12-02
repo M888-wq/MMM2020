@@ -127,3 +127,25 @@ describe("sessions are only stored as hashes", () => {
     expect(env.db.prepare("SELECT COUNT(*) AS n FROM sessions WHERE token_hash = ?").get(raw)).toEqual({ n: 0 });
   });
 });
+
+describe("behind an HTTPS tunnel", () => {
+  it("uses the __Host- secure cookie and HSTS when the public address is https", async () => {
+    const { createApp: make } = await import("../../server/src/app.js");
+    const { testDb: tdb, testCfg: tcfg } = await import("../helpers.js");
+    const { createInvite } = await import("../../server/src/auth/service.js");
+    const e = tdb();
+    try {
+      const a = make({ db: e.db, cfg: tcfg(e.dir, { publicUrl: "https://ops.example.eu.org" }), startedAt: Date.now() }).app;
+      const inv = createInvite(e.db, { role: "owner", displayName: "Marc", createdBy: null });
+      const res = await a.request("/api/auth/accept", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-sstos": "1" },
+        body: JSON.stringify({ token: inv.token, username: "marc", password: "correct horse battery staple", language: "en" }),
+      });
+      expect(res.headers.get("set-cookie")).toMatch(/^__Host-sstos_session=.*Secure/);
+      expect(res.headers.get("strict-transport-security")).toBeTruthy();
+    } finally {
+      e.cleanup();
+    }
+  });
+});

@@ -45,6 +45,7 @@ Versions below were read from the npm registry on 2026-12-01 and must be re-chec
 ## ADR-005: Remote access for Ihsan
 
 - **Status:** DECIDED FOR NOW 2026-12-01: **LAN only** (Marc: "start Milestone 0 on LAN only"). Remote access for Ihsan stays open; options A and B below still need Marc's choice before go live.
+- **Update 2026-12-02:** Marc chose **option B (free route)**. Plan in [GO_LIVE.md](GO_LIVE.md) section 1: eu.org domain, Cloudflare free DNS and a named tunnel; Cloudflare Access left off because its signup may require a card (unverified), so the app's own password plus authenticator remains the lock. The app now treats an `https://` public address as secure (secure `__Host-` cookie and HSTS, tested). If eu.org does not approve within 2 weeks, option A needs Marc's approval.
 - **What we checked on 2026-12-01:**
   - **Cloudflare Tunnel + Cloudflare Access:** Cloudflare lists a Zero Trust Free plan at $0 for up to 50 users, aimed at small teams ([pricing](https://www.cloudflare.com/plans/sase-zero-trust.md), [plans blog](https://blog.cloudflare.com/teams-plans)). A *named* tunnel with a stable hostname needs a domain on Cloudflare DNS ([tunnel docs](https://developers.cloudflare.com/tunnel/concepts/)). The free option without a domain, "Quick Tunnels" on `trycloudflare.com`, gives a random hostname that changes each time it starts, has no uptime guarantee, and is meant for testing ([quick tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/)). We still need to read Cloudflare's Self-Serve Subscription Agreement for business use wording, and Cloudflare's own sanctions policy toward Syria based users ([Cloudflare on sanctions](https://blog.cloudflare.com/the-challenges-of-sanctioning-the-internet)).
   - **Tailscale:** the Personal plan is free but described by Tailscale as only suitable for non-commercial use ([pricing](https://tailscale.com/pricing?plan=personal), [FAQ](https://tailscale.com/docs/reference/faq/pricing)). **Excluded** for this business, as the brief requires.
@@ -194,3 +195,16 @@ Versions below were read from the npm registry on 2026-12-01 and must be re-chec
   - Unrealized revaluation of cash balances at period end is not posted in the Lean Release. Instead the Command Center values cash at the latest rate of a chosen type (parallel by default) next to the book value, with the rate date.
   - The rate picker defaults to the latest parallel market rate, because a browser test showed that "newest rate of any type" silently picked the official rate.
 - **Needs confirmation:** a CPA should confirm the treatment of FX results for US reporting.
+
+## ADR-024: Desktop design: frosted glass over a steppe wallpaper
+
+- **Status:** ACCEPTED 2026-12-02. Direction from Marc: "frosted glass over a desert wallpaper", a real type scale, one card style, actions at the top, a rewarding main button, the Cmd K palette, and none of the generic "AI dashboard" look.
+- **Decision:**
+  - The wallpaper is a hand drawn SVG of layered dunes, dawn in the light theme and night in the dark theme. It is self hosted, so it is free and works offline.
+  - Every panel is one card style: translucent glass with a blur. Where the browser cannot blur, solid panels are used instead.
+  - The menu is a floating glass panel in four groups (Today; Money and prices; Deals and compliance; System). The phone bottom bar keeps the first four items.
+  - Type is one family (IBM Plex Sans with IBM Plex Sans Arabic) on a 1.2 scale. Amounts use tabular figures in the text face.
+  - The accent is a deep petrol teal. In light mode, warning and success colors are one step darker.
+  - Each page has its title and date on the start side and its actions on the end side.
+  - Only the main button has hover motion: a lift and a single sheen. It is off when the device asks for reduced motion.
+- **Accessibility:** token pairs are tested at WCAG AA. Glass contrast was computed against the darkest and lightest points of both wallpapers, and every text color stays at or above 4.5:1. That is why the night glass is 80% opaque, not 74%. Axe scans pass on every screen in both languages, on phone and desktop.

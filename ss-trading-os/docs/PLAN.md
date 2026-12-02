@@ -50,8 +50,8 @@ Scope choice made by Marc on 2026-12-01: **Lean first.**
 | L.13 | Cash accounts, transfers in transit, expenses posting to ledger | DONE (expenses work offline and post on sync) |
 | L.14 | Partner capital, partnership agreement tracker and red badge | DONE |
 | L.15 | Lean Command Center | DONE (cash at parallel rate with rate dates, money in transit, spend this month, stale prices, rate and agreement alerts) |
-| L.16 | Seed data (section 6.2 of SPEC); demo data toggle and one click delete | DONE for Milestone 1 seed; demo data toggle not built (no demo data used) |
-| L.17 | User guide (ar and en) for the Lean features; go live checklist | not started |
+| L.16 | Seed data (section 6.2 of SPEC); demo data toggle and one click delete | Seed DONE. Demo data loader deliberately not built: nothing creates demo rows, and filling the app with made up garages and prices is exactly what rule R1 guards against. `is_demo` stays in every table and is excluded from totals (tested), so a loader can be added if training ever needs it |
+| L.17 | User guide (ar and en) for the Lean features; go live checklist | DONE: [USER_GUIDE.md](USER_GUIDE.md), [USER_GUIDE.ar.md](USER_GUIDE.ar.md), [GO_LIVE.md](GO_LIVE.md) |
 | L.18 | Independent reviews: security, accounting correctness, UX and accessibility; fix critical findings | Milestone 1 and Milestone 2 security and accounting reviews done; all findings fixed (SECURITY.md). Automated axe checks pass on every screen in both languages; manual UX review pending |
 
 **Lean Release acceptance criteria**
