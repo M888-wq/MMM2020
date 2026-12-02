@@ -4,6 +4,8 @@ Status: v0.2, 2026-12-01. Tables marked **[L]** are built in the Lean Release; t
 
 **Built so far:** migration `0001_init` (Milestone 0: users, sessions, devices, recovery codes, invites, audit log, settings, idempotency keys, sync counter, tasks, backup runs) and `0002_crm_compliance` (Milestone 1). Deviations from the plan below, both in ADR-020: party types are a JSON array on `parties`, and pipeline stages are columns on `parties` (no `party_type_links`, `opportunities` or `supplier_onboarding` tables yet). Comments have a `comment_reads` table for handoff read receipts. SDN names live in `sdn_names` with normalized tokens.
 
+`0003_numbers` (Milestone 2): `documents` (BLOBs, ADR-022), `brands`, `products`, `market_prices`, `exchange_rates` (buy, sell and computed `rate`), `accounts` (with `system_key` and `is_header`), `fiscal_periods`, `journal_entries` (gapless `entry_no`, `kind`), `journal_lines`, `cash_accounts`, `expense_categories`, `expenses`, `transfers` (one row per transfer, instead of a separate `transfers_in_transit` table), `partner_equity_txns`, `partnership_agreement` (one row). Triggers block changes to posted entries and lines, posting into locked periods, posting to header accounts, and reopening a locked period. Allocation of profit to partners waits for a signed agreement.
+
 ## Conventions (every table)
 
 | Column | Type | Notes |

@@ -24,6 +24,12 @@ const ResearchPage = lazy(() => import("./pages/Research.js").then((m) => ({ def
 // Loaded on demand (still cached for offline use by the service worker).
 const TemplatesPage = lazy(() => import("./pages/Templates.js").then((m) => ({ default: m.TemplatesPage })));
 import { MorePage } from "./pages/More.js";
+// Loaded on demand (still cached for offline use by the service worker).
+const PricesPage = lazy(() => import("./pages/Prices.js").then((m) => ({ default: m.PricesPage })));
+const RatesPage = lazy(() => import("./pages/Rates.js").then((m) => ({ default: m.RatesPage })));
+const MoneyPage = lazy(() => import("./pages/Money.js").then((m) => ({ default: m.MoneyPage })));
+const BooksPage = lazy(() => import("./pages/Books.js").then((m) => ({ default: m.BooksPage })));
+const PartnersPage = lazy(() => import("./pages/Partners.js").then((m) => ({ default: m.PartnersPage })));
 import { can } from "../../shared/permissions.js";
 
 /** If an on demand page cannot load (offline before the app finished caching), say so instead of waiting forever. */
@@ -108,6 +114,11 @@ function Routes() {
         <Route path="/compliance">{can(me?.role, "screenings", "read") ? <CompliancePage /> : <NotFound />}</Route>
         <Route path="/research">{can(me?.role, "research", "read") ? <ResearchPage /> : <NotFound />}</Route>
         <Route path="/templates" component={TemplatesPage} />
+        <Route path="/prices">{can(me?.role, "catalog", "read") ? <PricesPage /> : <NotFound />}</Route>
+        <Route path="/rates">{can(me?.role, "rates", "read") ? <RatesPage /> : <NotFound />}</Route>
+        <Route path="/money">{can(me?.role, "expenses", "read") ? <MoneyPage /> : <NotFound />}</Route>
+        <Route path="/books">{can(me?.role, "ledger", "read") ? <BooksPage /> : <NotFound />}</Route>
+        <Route path="/partners">{can(me?.role, "partners", "read") ? <PartnersPage /> : <NotFound />}</Route>
         <Route path="/more" component={MorePage} />
         <Route path="/settings" component={SettingsPage} />
         <Route path="/health">{can(me?.role, "health", "read") ? <HealthPage /> : <NotFound />}</Route>

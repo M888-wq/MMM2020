@@ -1,4 +1,4 @@
-import { api, ApiError, OfflineError, type Fetch } from "./api.js";
+import { api, ApiError, deviceHeaders, OfflineError, type Fetch } from "./api.js";
 import type { LocalDB } from "./db.js";
 import { uuidv7 } from "./uuid.js";
 import { MAX_OPS_PER_PUSH, SYNC_ENTITIES, type PullResponse, type PushResponse, type RecordMap, type SyncOp, type TaskRecord, type WritableEntity } from "../../../shared/sync.js";
@@ -139,13 +139,43 @@ export class SyncEngine {
   private async run(): Promise<void> {
     try {
       await this.set({ state: "syncing", message: null });
+      await this.uploadFiles();
       await this.push();
       await this.pull();
+      await api<{ staleDays: number }>("/api/settings/numbers", {}, this.f)
+        .then((r) => this.db.setMeta("staleDays", r.staleDays))
+        .catch(() => undefined);
       await this.set({ state: "synced", lastSyncAt: new Date().toISOString(), message: null });
     } catch (e) {
       if (e instanceof OfflineError) await this.set({ state: "offline", message: null });
       else await this.set({ state: "error", message: e instanceof Error ? e.message : String(e) });
       if (e instanceof ApiError && e.status === 401) throw e;
+    }
+  }
+
+  /** Photos taken offline go up first, so the records that point at them never point at nothing for long. */
+  private async uploadFiles(): Promise<void> {
+    const files = await this.db.pendingFiles.toArray();
+    for (const f of files) {
+      const fd = new FormData();
+      fd.set("file", f.blob, f.name);
+      fd.set("id", f.id);
+      if (f.linkedTable) fd.set("linked_table", f.linkedTable);
+      if (f.linkedId) fd.set("linked_id", f.linkedId);
+      let res: Response;
+      try {
+        res = await this.f("/api/documents", { method: "POST", body: fd, headers: deviceHeaders(), credentials: "same-origin" });
+      } catch {
+        throw new OfflineError();
+      }
+      if (res.ok) await this.db.pendingFiles.delete(f.id);
+      else if (res.status === 401) throw new ApiError(401, "unauthenticated", "Please sign in.");
+      else {
+        // A file the server refuses (type, size) would block every sync: keep a note and stop retrying after 3 tries.
+        const attempts = f.attempts + 1;
+        if (attempts >= 3) await this.db.pendingFiles.delete(f.id);
+        else await this.db.pendingFiles.update(f.id, { attempts, lastError: `HTTP ${res.status}` });
+      }
     }
   }
 

@@ -164,3 +164,33 @@ Versions below were read from the npm registry on 2026-12-01 and must be re-chec
 
 - **Status:** ACCEPTED 2026-12-01
 - **Decision:** party types are a JSON array column on `parties` (instead of a `party_type_links` table), and the sales and supplier pipeline stages are columns on `parties` (instead of separate `opportunities` and `supplier_onboarding` tables). Reason: both partners work offline on phones; one synced record per party is simpler and conflict free enough for two users. Deal values, probabilities and multiple deals per party arrive with quotes and orders in Milestone 3, as an `opportunities` table, without changing this.
+
+## ADR-021: Money, rates and currency arithmetic
+
+- **Status:** ACCEPTED 2026-12-02 (Milestone 2)
+- **Decision:**
+  - Amounts are integers in minor units with a currency code. Every currency (USD, SYP, SYP_OLD, LBP) is stored with 2 minor digits. This is a storage convention, not a claim about which coins exist.
+  - A rate is a decimal string meaning "units of the currency per 1 US dollar", up to 8 decimals, handled as a BigInt scaled by 10^8 (`shared/money.ts`). No floating point touches an amount or a rate.
+  - A rate row has buy and/or sell. Conversions use the mid of the two, or the one given; the value used is stored on every journal line with its rate type, rate date and rate row id.
+  - USD conversion rounds half up to the cent. Lines in one entry that share a currency and rate get their USD value from one conversion split by amount (largest remainder), so an entry balances exactly in USD and in each currency.
+  - SYP_OLD is its own currency with its own rate rows. The 100 to 1 redenomination is **not** applied automatically until the reference is verified.
+  - Rate rows are frozen once the books use them (no edit, no delete); a correction is a new rate row. ILLUSTRATIVE and DEMO rates are refused by the posting engine.
+- **Why:** the brief forbids assumed rates and requires USD reports with the rate label. Exact integer arithmetic makes the invariants testable (property tests run random sequences of expenses, transfers, contributions and reversals).
+
+## ADR-022: Photos and attachments stored inside the database (Lean Release)
+
+- **Status:** ACCEPTED 2026-12-02 (Milestone 2)
+- **Decision:** receipt photos, shelf photos and journal attachments are stored as BLOBs in a `documents` table (8 MB limit, type detected from the file's bytes: JPEG, PNG, WebP, PDF). Phones shrink photos to 1600 px JPEG before upload. A photo taken offline is kept on the phone with its final id and uploaded before the record that points at it.
+- **Why:** the hourly snapshots and encrypted daily archives already cover the database, so photos are backed up with no extra moving parts. At Lean volumes (hundreds of photos of about 200 KB) the database stays small.
+- **Revisit:** when the documents vault arrives (Milestone 3 or later), or if the database passes about 1 GB.
+
+## ADR-023: Transfers, currency exchange and realized FX results
+
+- **Status:** ACCEPTED 2026-12-02 (Milestone 2)
+- **Decision:**
+  - Money moved between our own accounts is booked in two steps: sent (to "Money in transit") and received (out of it). Until someone confirms receipt, the money shows as in transit on the Command Center.
+  - Same currency: a shortfall on arrival is a "Bank, exchange and transfer fees" expense at the send rate.
+  - Different currencies: the exchange goes through a "Currency exchange clearing" account so each currency still balances. The received amount is valued either at a stored market rate chosen by the person, or at the rate implied by the two amounts, which is then saved as an "our own exchange" (QUOTED) rate row. The difference from the carrying value is posted as a realized FX gain or loss using zero amount lines in the foreign currency. The clearing account always ends at zero in USD (tested).
+  - Unrealized revaluation of cash balances at period end is not posted in the Lean Release. Instead the Command Center values cash at the latest rate of a chosen type (parallel by default) next to the book value, with the rate date.
+  - The rate picker defaults to the latest parallel market rate, because a browser test showed that "newest rate of any type" silently picked the official rate.
+- **Needs confirmation:** a CPA should confirm the treatment of FX results for US reporting.

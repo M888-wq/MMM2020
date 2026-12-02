@@ -14,6 +14,9 @@ const KNOWN = new Set([
   "sdn_fetch_failed",
   "parties_unscreened",
   "screenings_review",
+  "agreement_unsigned",
+  "rate_missing",
+  "rate_stale",
 ]);
 
 /** Server alerts carry a code; the client shows them in the user's language. Unknown codes fall back to the server text. */

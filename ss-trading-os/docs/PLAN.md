@@ -1,6 +1,6 @@
 # Task Plan
 
-Status: v0.3, 2026-12-01. Gate G0 passed (spec approved, LAN only). Milestone 0 built. Milestone 1 (slim, CRM and compliance) built; see the status column of the Lean Release table.
+Status: v0.4, 2026-12-02. Gate G0 passed (spec approved, LAN only). Milestone 0 built. Milestone 1 (slim, CRM and compliance) built. Milestone 2 (Lean slice: numbers) built 2026-12-02; see the status column of the Lean Release table.
 Scope choice made by Marc on 2026-12-01: **Lean first.**
 
 ## Gates
@@ -44,12 +44,12 @@ Scope choice made by Marc on 2026-12-01: **Lean first.**
 | L.7 | SDN importer, matcher, screening workflow, re screening schedule, evidence upload | DONE (tested on the real list); evidence is a text note for now, file attachments come with the documents vault |
 | L.8 | Registration tracker, advisors, advisor confirmations, red flag wording warnings | DONE |
 | L.9 | Tasks, comments with mentions, partner feed, handoffs with read receipts | DONE |
-| L.10 | Brands and minimal products; market price observations with photo; price history chart | next (Milestone 2) |
-| L.11 | Exchange rates by type with official versus parallel chart; staleness | next |
-| L.12 | Chart of accounts, journal engine, fiscal periods, invariant and property tests (TDD) | next |
-| L.13 | Cash accounts, transfers in transit, expenses posting to ledger | next |
-| L.14 | Partner capital, partnership agreement tracker and red badge | next |
-| L.15 | Lean Command Center | partly (Command Center has today, alerts, feed, handoffs) |
+| L.10 | Brands and minimal products; market price observations with photo; price history chart | DONE (7 brand names seeded, no products or prices; offline entry with photo and location) |
+| L.11 | Exchange rates by type with official versus parallel chart; staleness | DONE (staleness window setting, default 30 days) |
+| L.12 | Chart of accounts, journal engine, fiscal periods, invariant and property tests (TDD) | DONE (P&L, balance sheet, trial balance, journal; Owner manual entries with attachment) |
+| L.13 | Cash accounts, transfers in transit, expenses posting to ledger | DONE (expenses work offline and post on sync) |
+| L.14 | Partner capital, partnership agreement tracker and red badge | DONE |
+| L.15 | Lean Command Center | DONE (cash at parallel rate with rate dates, money in transit, spend this month, stale prices, rate and agreement alerts) |
 | L.16 | Seed data (section 6.2 of SPEC); demo data toggle and one click delete | DONE for Milestone 1 seed; demo data toggle not built (no demo data used) |
 | L.17 | User guide (ar and en) for the Lean features; go live checklist | not started |
 | L.18 | Independent reviews: security, accounting correctness, UX and accessibility; fix critical findings | Milestone 1 security and correctness review done; all findings fixed (SECURITY.md) |

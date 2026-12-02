@@ -8,6 +8,73 @@ import { partyName, today, useParties } from "../lib/data.js";
 import { Icon } from "../components/Icon.js";
 import { alertText } from "../lib/alerts.js";
 import type { TaskRecord, VisitRecord } from "../../../shared/sync.js";
+import { can } from "../../../shared/permissions.js";
+import { usd, isStale, useMarketPrices, useStaleDays } from "../lib/numbers.js";
+
+interface CashSummary {
+  rateType: string;
+  rates: Record<string, { rate: string; rate_date: string } | null>;
+  totalUsdAtRate: number | null;
+  missingRateFor: string[];
+  inTransit: { bookUsd: number };
+  monthToDate: { expenses: number };
+  accounts: unknown[];
+}
+
+/** Command Center KPIs (SPEC 6.3): cash valued at the parallel rate with the rate date shown, money in transit, spend this month. */
+function CashCard() {
+  const { t } = useTranslation();
+  const { prefs, offline } = useApp();
+  const [s, setS] = useState<CashSummary | null>(null);
+  const prices = useMarketPrices();
+  const staleDays = useStaleDays();
+  const stalePrices = prices.filter((p) => !p.deleted_at && isStale(p.observed_on, staleDays)).length;
+  useEffect(() => {
+    if (!offline) api<CashSummary>("/api/money/summary?rateType=parallel").then(setS).catch(() => setS(null));
+  }, [offline]);
+  if (!s) return null;
+  const rateDates = Object.entries(s.rates)
+    .filter(([, r]) => r)
+    .map(([c, r]) => `${c} ${formatDate(r!.rate_date, prefs)}`)
+    .join(" · ");
+  return (
+    <section className="card" aria-labelledby="cash-kpi-h">
+      <div className="page-head" style={{ marginBottom: "var(--sp-2)" }}>
+        <h2 id="cash-kpi-h" style={{ margin: 0 }}>
+          {t("numbers.money.cash")}
+        </h2>
+        <Link href="/money" className="btn btn-sm">
+          {t("home.open")}
+        </Link>
+      </div>
+      <div className="row" style={{ gap: "var(--sp-5)" }}>
+        <div className="kpi">
+          <span className="muted">{t("numbers.home.cashAtParallel")}</span>
+          <span className="kpi-value" data-testid="kpi-cash">
+            {s.accounts.length === 0 ? t("numbers.money.noAccounts") : s.totalUsdAtRate === null ? t("numbers.money.totalMissing", { list: s.missingRateFor.join(", ") }) : usd(s.totalUsdAtRate, prefs)}
+          </span>
+          {rateDates && <span className="muted" style={{ fontSize: "var(--fs-xs)" }}>{t("numbers.home.rateDates", { list: rateDates })}</span>}
+        </div>
+        <div className="kpi">
+          <span className="muted">{t("numbers.money.inTransit")}</span>
+          <span className="kpi-value">{usd(s.inTransit.bookUsd, prefs)}</span>
+        </div>
+        <div className="kpi">
+          <span className="muted">{t("numbers.home.spentThisMonth")}</span>
+          <span className="kpi-value">{usd(s.monthToDate.expenses, prefs)}</span>
+        </div>
+        {stalePrices > 0 && (
+          <div className="kpi">
+            <span className="muted">{t("numbers.home.stalePrices")}</span>
+            <span className="kpi-value">
+              <Link href="/prices">{stalePrices}</Link>
+            </span>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
 
 interface Alert {
   code: string;
@@ -123,23 +190,22 @@ export function HomePage() {
       <section className="card" aria-labelledby="alerts-h">
         <h2 id="alerts-h">{t("home.alerts")}</h2>
         <div className="stack" style={{ gap: "var(--sp-2)" }}>
-          {/* Fixed reminder until the partnership agreement tracker exists (SPEC 6.3). */}
-          <div className="alert alert-danger">
-            <Icon name="alert" />
-            <p>{t("home.agreementMissing")}</p>
-          </div>
           {alerts?.map((a) => (
             <div key={a.code + a.message} className={`alert alert-${a.severity}`} data-testid="alert" data-code={a.code}>
               <Icon name="alert" />
               <p>
                 {alertText(t, a)}{" "}
                 {(a.code.startsWith("sdn") || a.code.startsWith("parties_unscreened") || a.code.startsWith("screenings")) && <Link href="/compliance">{t("home.open")}</Link>}
+                {a.code.startsWith("rate_") && <Link href="/rates">{t("home.open")}</Link>}
+                {a.code === "agreement_unsigned" && <Link href="/partners">{t("home.open")}</Link>}
               </p>
             </div>
           ))}
           {alerts && alerts.length === 0 && <p className="muted">{t("home.noAlerts")}</p>}
         </div>
       </section>
+
+      {can(me?.role, "cash", "read") && <CashCard />}
 
       <div className="grid">
         <section className="card" aria-labelledby="today-h">

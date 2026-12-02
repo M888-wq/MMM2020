@@ -22,6 +22,16 @@ export function setDevice(d: { id: string; label: string }): void {
   device = d;
 }
 
+/** CSRF and device headers for requests that do not go through api() (file uploads). */
+export function deviceHeaders(): Record<string, string> {
+  const h: Record<string, string> = { "x-sstos": "1" };
+  if (device) {
+    h["x-device-id"] = device.id;
+    h["x-device-label"] = device.label;
+  }
+  return h;
+}
+
 /** JSON API call with the CSRF header and this device's id on every request. */
 export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}, f: Fetch = fetch): Promise<T> {
   const headers: Record<string, string> = { "x-sstos": "1", accept: "application/json" };
