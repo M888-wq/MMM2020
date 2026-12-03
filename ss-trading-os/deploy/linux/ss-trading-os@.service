@@ -1,0 +1,29 @@
+# systemd unit. One unit per instance: ss-trading-os@live and ss-trading-os@dev.
+# Install: see docs/LAPTOP_SETUP.md section "Linux".
+[Unit]
+Description=SS Trading OS (%i)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=sstos
+Group=sstos
+WorkingDirectory=/opt/ss-trading-os/app
+Environment=SSTOS_ENV_FILE=/opt/ss-trading-os/env/%i.env
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node dist/server/main.js
+Restart=always
+RestartSec=3
+# Isolation: the app can only write inside its own data folder.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/opt/ss-trading-os/data
+# Add your backup destinations (external drive mount, cloud sync folder) here:
+# ReadWritePaths=/media/backup-drive/sstos /home/sstos-sync/sstos
+MemoryMax=600M
+
+[Install]
+WantedBy=multi-user.target

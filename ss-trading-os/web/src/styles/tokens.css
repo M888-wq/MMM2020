@@ -1,0 +1,170 @@
+/*
+ * Design tokens (SPEC 6.1). Three layers:
+ *   primitives  (--p-*)  raw palette values, never used directly by components
+ *   semantic    (--c-*)  meaning: background, text, primary, warn, ok, danger
+ *   component   (--btn-*, --field-*, ...) defined in base.css from semantic tokens
+ * Contrast pairs are checked by test/web/contrast.test.ts for WCAG 2.2 AA in both themes.
+ */
+:root {
+  /* primitives */
+  --p-ink-950: #0b0f14;
+  --p-ink-900: #121821;
+  --p-ink-850: #19212c;
+  --p-ink-700: #2b3647;
+  --p-ink-300: #9aa8b8;
+  --p-ink-100: #e6edf3;
+  --p-paper-50: #f7f9fb;
+  --p-paper-0: #ffffff;
+  --p-paper-200: #d5dde6;
+  --p-slate-600: #475569;
+  --p-slate-900: #0b1220;
+  --p-cyan-400: #22d3ee;
+  --p-cyan-950: #04212a;
+  --p-cyan-700: #0e7490;
+  --p-amber-400: #f5b544;
+  --p-amber-700: #b45309;
+  --p-green-400: #34d399;
+  --p-green-700: #047857;
+  --p-red-400: #f87171;
+  --p-red-700: #b91c1c;
+  /* Apple system colors, Human Interface Guidelines values updated June 2025 (read 2026-12-02 from
+     developer.apple.com/design/human-interface-guidelines/color). Text tones use Apple's increased contrast
+     variants or the deeper tones apple.com itself uses for links, so every pair passes WCAG AA. */
+  --p-apple-gray6: #f2f2f7;
+  --p-apple-gray6-hc: #efeff4;
+  --p-apple-gray4: #d1d1d6;
+  --p-apple-ink: #1d1d1f;
+  --p-apple-gray-hc: #636366;
+  --p-apple-link: #0066cc;
+  --p-apple-orange-text: #a85000;
+  --p-apple-green-text: #007a2e;
+  --p-apple-red-text: #d70015;
+  --p-apple-black: #000000;
+  --p-apple-gray6-dark: #1c1c1e;
+  --p-apple-gray5-dark: #2c2c2e;
+  --p-apple-sep-dark: #38383a;
+  --p-apple-ink-dark: #f5f5f7;
+  --p-apple-gray-dark-hc: #aeaeb2;
+  --p-apple-blue-dark-hc: #5cb8ff;
+  --p-apple-orange-dark-hc: #ffa056;
+  --p-apple-green-dark-hc: #4ad968;
+  --p-apple-red-dark-hc: #ff6165;
+  /* Background option B, chosen by Marc 2026-12-03 (ADR-026): one soft blue under the glass. */
+  --p-tint-light: #e3ecfa;
+  --p-tint-dark: #0b1a33;
+  /* steppe palette (earlier theme, kept for reference) */
+  --p-dawn-bg: #ede6da;
+  --p-dawn-glass: #fbf8f3;
+  --p-dawn-glass-2: #f2ece2;
+  --p-dawn-line: #d9cdbb;
+  --p-dawn-ink: #1d2328;
+  --p-dawn-ink-muted: #545f69;
+  --p-petrol-700: #0b5d5b;
+  --p-night-bg: #0f171e;
+  --p-night-glass: #16212a;
+  --p-night-glass-2: #1d2a34;
+  --p-night-line: #2f3f4b;
+  --p-night-ink: #e8edf0;
+  --p-night-ink-muted: #a0aeb9;
+  --p-petrol-300: #5fc4b8;
+  --p-petrol-950: #062724;
+  --p-amber-800: #92400e;
+  --p-green-800: #065f46;
+
+  /* type */
+  /* Two faces (ADR-026): titles in a heavy rounded face (SF Pro Rounded on Apple devices through ui-rounded,
+     Nunito bundled elsewhere, Tajawal for Arabic titles); body text in San Francisco on Apple devices, IBM Plex elsewhere. */
+  --font-display: ui-rounded, "SF Pro Rounded", "Nunito", "Tajawal", system-ui, sans-serif;
+  --font-display-ar: "Tajawal", ui-rounded, "Nunito", system-ui, sans-serif;
+  --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "IBM Plex Sans", "IBM Plex Sans Arabic", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  /* modular scale, ratio 1.2 */
+  --fs-xs: 0.78rem;
+  --fs-sm: 0.875rem;
+  --fs-md: 1rem;
+  --fs-lg: 1.2rem;
+  --fs-xl: 1.44rem;
+  --fs-2xl: 1.728rem;
+  --fs-3xl: 2.074rem;
+  --fs-4xl: 2.6rem;
+
+  /* space and shape */
+  --sp-1: 0.25rem;
+  --sp-2: 0.5rem;
+  --sp-3: 0.75rem;
+  --sp-4: 1rem;
+  --sp-5: 1.5rem;
+  --sp-6: 2rem;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 22px;
+  --radius-pill: 999px;
+  --tap: 44px;
+  --sidebar-w: 256px;
+  --bottombar-h: 64px;
+
+  /* motion */
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  /* Gentle spring with a small overshoot, for presses and panels that open (physics-based easing with linear()). */
+  --spring: linear(0, 0.009, 0.035 2.1%, 0.141 4.4%, 0.281 6.7%, 0.723 12.9%, 0.938 16.7%, 1.017 19.4%, 1.077 22.4%, 1.101 25.5%, 1.096 28.9%, 1.065 33.2%, 1.008 41.5%, 0.99 47.5%, 0.995 57.3%, 1.001 72.4%, 1);
+  /* Apple style springs from the duration and bounce model (WWDC23 "Animate with springs"), sampled into linear().
+     snappy: 0.4 s, bounce 0.15, for things that move into place. bouncy: 0.5 s, bounce 0.3, for things that pop. */
+  --spring-snappy: linear(0, 0.053, 0.172, 0.315, 0.459, 0.588, 0.698, 0.786, 0.855, 0.906, 0.943, 0.968, 0.985, 0.995, 1.002, 1.005, 1.006, 1.006, 1.006, 1.005, 1.004, 1.003, 1.002, 1.002, 1.001, 1.001, 1, 1, 1);
+  --spring-snappy-dur: 640ms;
+  --spring-bouncy: linear(0, 0.054, 0.182, 0.341, 0.504, 0.652, 0.776, 0.874, 0.945, 0.994, 1.025, 1.04, 1.046, 1.045, 1.039, 1.032, 1.025, 1.018, 1.012, 1.007, 1.003, 1.001, 0.999, 0.998, 0.998, 0.998, 0.998, 0.998, 1);
+  --spring-bouncy-dur: 800ms;
+  --dur-fast: 120ms;
+  --dur: 180ms;
+}
+
+:root,
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --c-bg: var(--p-tint-dark);
+  --c-surface: var(--p-apple-gray6-dark);
+  --c-surface-2: var(--p-apple-gray5-dark);
+  --c-border: var(--p-apple-sep-dark);
+  --c-text: var(--p-apple-ink-dark);
+  --c-text-muted: var(--p-apple-gray-dark-hc);
+  --c-primary: var(--p-apple-blue-dark-hc);
+  --c-on-primary: var(--p-apple-black);
+  --c-fill: var(--p-apple-link);
+  --c-on-fill: var(--p-paper-0);
+  --c-warn: var(--p-apple-orange-dark-hc);
+  --c-ok: var(--p-apple-green-dark-hc);
+  --c-danger: var(--p-apple-red-dark-hc);
+  --c-focus: var(--p-apple-blue-dark-hc);
+  --glass: rgb(28 28 30 / 0.72);
+  --glass-edge: rgb(255 255 255 / 0.1);
+  --glass-shine: rgb(255 255 255 / 0.08);
+  --glass-shadow: 0 10px 40px -12px rgb(0 0 0 / 0.7);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --c-bg: var(--p-tint-light);
+  --c-surface: var(--p-paper-0);
+  --c-surface-2: var(--p-apple-gray6-hc);
+  --c-border: var(--p-apple-gray4);
+  --c-text: var(--p-apple-ink);
+  --c-text-muted: var(--p-apple-gray-hc);
+  --c-primary: var(--p-apple-link);
+  --c-on-primary: var(--p-paper-0);
+  --c-fill: var(--p-apple-link);
+  --c-on-fill: var(--p-paper-0);
+  --c-warn: var(--p-apple-orange-text);
+  --c-ok: var(--p-apple-green-text);
+  --c-danger: var(--p-apple-red-text);
+  --c-focus: var(--p-apple-link);
+  --glass: rgb(255 255 255 / 0.75);
+  --glass-edge: rgb(255 255 255 / 0.7);
+  --glass-shine: rgb(255 255 255 / 0.9);
+  --glass-shadow: 0 10px 40px -14px rgb(30 40 80 / 0.25);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: 0ms;
+    --dur: 0ms;
+  }
+}

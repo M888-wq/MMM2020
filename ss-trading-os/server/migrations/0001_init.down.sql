@@ -1,0 +1,13 @@
+DROP TABLE IF EXISTS backup_runs;
+DROP TABLE IF EXISTS tasks;
+DROP TABLE IF EXISTS sync_counter;
+DROP TABLE IF EXISTS idempotency_keys;
+DROP TABLE IF EXISTS settings;
+DROP TRIGGER IF EXISTS audit_log_no_update;
+DROP TRIGGER IF EXISTS audit_log_no_delete;
+DROP TABLE IF EXISTS audit_log;
+DROP TABLE IF EXISTS recovery_codes;
+DROP TABLE IF EXISTS sessions;
+DROP TABLE IF EXISTS devices;
+DROP TABLE IF EXISTS invites;
+DROP TABLE IF EXISTS users;
