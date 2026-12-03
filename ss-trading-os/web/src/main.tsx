@@ -5,10 +5,6 @@ import i18n from "./i18n/index.js";
 import { App } from "./App.js";
 
 // Self hosted fonts, only the Latin and Arabic subsets, so they are cached for offline use.
-import "@fontsource/figtree/latin-400.css";
-import "@fontsource/figtree/latin-500.css";
-import "@fontsource/figtree/latin-700.css";
-import "@fontsource/figtree/latin-800.css";
 import "@fontsource/ibm-plex-sans/latin-400.css";
 import "@fontsource/ibm-plex-sans/latin-500.css";
 import "@fontsource/ibm-plex-sans/latin-600.css";

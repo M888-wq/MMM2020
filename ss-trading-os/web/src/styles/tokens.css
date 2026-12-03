@@ -49,28 +49,6 @@
   --p-apple-orange-dark-hc: #ffa056;
   --p-apple-green-dark-hc: #4ad968;
   --p-apple-red-dark-hc: #ff6165;
-  /* Listening room palette (ADR-026): black canvas, charcoal panels, one green accent.
-     Close to the look of a music streaming app; values chosen here, checked by contrast.test.ts. */
-  --p-room-black: #000000;
-  --p-room-panel: #121212;
-  --p-room-card: #181818;
-  --p-room-raised: #282828;
-  --p-room-line: #3e3e3e;
-  --p-room-white: #ffffff;
-  --p-room-gray: #b3b3b3;
-  --p-room-green: #1ed760;
-  --p-room-amber: #ffa42b;
-  --p-room-red: #f3727f;
-  --p-day-bg: #e8e8e8;
-  --p-day-panel: #ffffff;
-  --p-day-card: #f6f6f6;
-  --p-day-raised: #ebebeb;
-  --p-day-line: #d4d4d4;
-  --p-day-ink: #121212;
-  --p-day-gray: #5c5c5c;
-  --p-day-green-text: #08692d;
-  --p-day-amber-text: #9a4a00;
-  --p-day-red-text: #c4142b;
   /* steppe palette (earlier theme, kept for reference) */
   --p-dawn-bg: #ede6da;
   --p-dawn-glass: #fbf8f3;
@@ -91,9 +69,9 @@
   --p-green-800: #065f46;
 
   /* type */
-  /* Figtree (SIL Open Font License, bundled, works offline): a geometric sans close in feel to music app type. */
-  --font-display: "Figtree", "IBM Plex Sans Arabic", system-ui, sans-serif;
-  --font-ui: "Figtree", "IBM Plex Sans Arabic", system-ui, sans-serif;
+  /* San Francisco on Apple devices (it cannot be shipped with the app; the system font is used), IBM Plex elsewhere. */
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "IBM Plex Sans", "IBM Plex Sans Arabic", system-ui, sans-serif;
+  --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "IBM Plex Sans", "IBM Plex Sans Arabic", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
   /* modular scale, ratio 1.2 */
   --fs-xs: 0.78rem;
@@ -111,14 +89,12 @@
   --sp-4: 1rem;
   --sp-5: 1.5rem;
   --sp-6: 2rem;
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
-  --radius-xl: 12px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 22px;
   --radius-pill: 999px;
   --tap: 44px;
-  --sidebar-w: 280px;
-  --gap: 8px;
+  --sidebar-w: 256px;
   --bottombar-h: 64px;
 
   /* motion */
@@ -132,52 +108,46 @@
 :root,
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --c-bg: var(--p-room-black);
-  --c-panel: var(--p-room-panel);
-  --c-surface: var(--p-room-card);
-  --c-surface-2: var(--p-room-raised);
-  --c-border: var(--p-room-line);
-  --c-text: var(--p-room-white);
-  --c-text-muted: var(--p-room-gray);
-  --c-primary: var(--p-room-green);
-  --c-on-primary: var(--p-room-black);
-  --c-fill: var(--p-room-green);
-  --c-on-fill: var(--p-room-black);
-  --c-warn: var(--p-room-amber);
-  --c-ok: var(--p-room-green);
-  --c-danger: var(--p-room-red);
-  --c-focus: var(--p-room-white);
-  --c-hover: rgb(255 255 255 / 0.07);
-  --c-wash: rgb(30 215 96 / 0.22);
-  --glass: var(--p-room-card);
-  --glass-edge: transparent;
-  --glass-shine: transparent;
-  --glass-shadow: 0 16px 24px rgb(0 0 0 / 0.5);
+  --c-bg: var(--p-apple-black);
+  --c-surface: var(--p-apple-gray6-dark);
+  --c-surface-2: var(--p-apple-gray5-dark);
+  --c-border: var(--p-apple-sep-dark);
+  --c-text: var(--p-apple-ink-dark);
+  --c-text-muted: var(--p-apple-gray-dark-hc);
+  --c-primary: var(--p-apple-blue-dark-hc);
+  --c-on-primary: var(--p-apple-black);
+  --c-fill: var(--p-apple-link);
+  --c-on-fill: var(--p-paper-0);
+  --c-warn: var(--p-apple-orange-dark-hc);
+  --c-ok: var(--p-apple-green-dark-hc);
+  --c-danger: var(--p-apple-red-dark-hc);
+  --c-focus: var(--p-apple-blue-dark-hc);
+  --glass: rgb(28 28 30 / 0.72);
+  --glass-edge: rgb(255 255 255 / 0.1);
+  --glass-shine: rgb(255 255 255 / 0.08);
+  --glass-shadow: 0 10px 40px -12px rgb(0 0 0 / 0.7);
 }
 
 :root[data-theme="light"] {
   color-scheme: light;
-  --c-bg: var(--p-day-bg);
-  --c-panel: var(--p-day-panel);
-  --c-surface: var(--p-day-card);
-  --c-surface-2: var(--p-day-raised);
-  --c-border: var(--p-day-line);
-  --c-text: var(--p-day-ink);
-  --c-text-muted: var(--p-day-gray);
-  --c-primary: var(--p-day-green-text);
-  --c-on-primary: var(--p-day-panel);
-  --c-fill: var(--p-room-green);
-  --c-on-fill: var(--p-room-black);
-  --c-warn: var(--p-day-amber-text);
-  --c-ok: var(--p-day-green-text);
-  --c-danger: var(--p-day-red-text);
-  --c-focus: var(--p-day-ink);
-  --c-hover: rgb(0 0 0 / 0.05);
-  --c-wash: rgb(30 215 96 / 0.28);
-  --glass: var(--p-day-card);
-  --glass-edge: transparent;
-  --glass-shine: transparent;
-  --glass-shadow: 0 16px 24px rgb(0 0 0 / 0.12);
+  --c-bg: var(--p-apple-gray6);
+  --c-surface: var(--p-paper-0);
+  --c-surface-2: var(--p-apple-gray6-hc);
+  --c-border: var(--p-apple-gray4);
+  --c-text: var(--p-apple-ink);
+  --c-text-muted: var(--p-apple-gray-hc);
+  --c-primary: var(--p-apple-link);
+  --c-on-primary: var(--p-paper-0);
+  --c-fill: var(--p-apple-link);
+  --c-on-fill: var(--p-paper-0);
+  --c-warn: var(--p-apple-orange-text);
+  --c-ok: var(--p-apple-green-text);
+  --c-danger: var(--p-apple-red-text);
+  --c-focus: var(--p-apple-link);
+  --glass: rgb(255 255 255 / 0.75);
+  --glass-edge: rgb(255 255 255 / 0.7);
+  --glass-shine: rgb(255 255 255 / 0.9);
+  --glass-shadow: 0 10px 40px -14px rgb(30 40 80 / 0.25);
 }
 
 @media (prefers-reduced-motion: reduce) {

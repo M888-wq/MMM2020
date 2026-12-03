@@ -47,10 +47,6 @@ export function contrast(a: string, b: string): number {
 // Text pairs need 4.5:1; UI component boundaries (focus ring) need 3:1 (WCAG 2.2 AA).
 const TEXT_PAIRS: [string, string][] = [
   ["--c-text", "--c-bg"],
-  ["--c-text", "--c-panel"],
-  ["--c-text-muted", "--c-panel"],
-  ["--c-primary", "--c-panel"],
-  ["--c-primary", "--c-surface-2"],
   ["--c-text", "--c-surface"],
   ["--c-text", "--c-surface-2"],
   ["--c-text-muted", "--c-bg"],
