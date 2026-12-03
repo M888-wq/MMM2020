@@ -5,7 +5,7 @@ import { writeAudit } from "../audit.js";
 import { nowIso } from "../lib/time.js";
 import { isUuid } from "../lib/ids.js";
 import { can } from "../../../shared/permissions.js";
-import { JSON_FIELDS, SYNC_ENTITIES, WRITABLE_ENTITIES, screeningStatus, type PullResponse, type ScreeningRecord, type ScreeningStatus, type SyncEntity, type SyncOp, type SyncOpResult } from "../../../shared/sync.js";
+import { JSON_FIELDS, SYNC_ENTITIES, WRITABLE_ENTITIES, STAGES_NEEDING_CLEAR_SCREENING, screeningStatus, type PullResponse, type ScreeningRecord, type ScreeningStatus, type SyncEntity, type SyncOp, type SyncOpResult } from "../../../shared/sync.js";
 import { ENTITIES, PULL_RESOURCE } from "./entities.js";
 import { LedgerError } from "../accounting/ledger.js";
 
@@ -41,7 +41,6 @@ export function expireLatestScreening(db: DB, partyId: string): void {
 }
 
 const NAME_FIELDS: Partial<Record<string, string[]>> = { parties: ["legal_name", "trade_name", "name_ar"], contacts: ["name", "name_ar", "party_id"] };
-const STAGES_NEEDING_CLEAR_SCREENING = new Set(["screened", "approved", "active"]);
 
 function reject(op: SyncOp, code: string, message: string): SyncOpResult {
   return { idempotencyKey: op.idempotencyKey, status: "rejected", id: op.id, code, message };

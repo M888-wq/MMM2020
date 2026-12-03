@@ -71,6 +71,8 @@ export const PARTY_TYPES = ["supplier", "customer", "prospect", "carrier", "cont
 export type PartyType = (typeof PARTY_TYPES)[number];
 export const SALES_STAGES = ["lead", "contacted", "visited", "sample_given", "quote_sent", "first_order", "repeat_customer", "lost"] as const;
 export const SUPPLIER_STAGES = ["identified", "contacted", "price_list_received", "authorization_verified", "screened", "approved", "active", "rejected"] as const;
+/** Supplier stages that need a clear OFAC screening and an Owner or Partner (enforced by the server, shown by the board). */
+export const STAGES_NEEDING_CLEAR_SCREENING: ReadonlySet<string> = new Set(["screened", "approved", "active"]);
 export const CHANNELS = ["call", "whatsapp", "visit", "email", "meeting", "note"] as const;
 export const VISIT_OUTCOMES = ["interested", "follow_up", "sample_given", "order", "not_interested", "not_available"] as const;
 export const ADVISOR_KINDS = ["lawyer", "customs_broker", "sanctions_attorney", "cpa", "other"] as const;

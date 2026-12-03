@@ -259,3 +259,27 @@ Versions below were read from the npm registry on 2026-12-01 and must be re-chec
   - Line charts draw at their shown width, so labels no longer stretch on a wide screen.
   - The page area no longer shows a focus ring after a dialog closes.
 - **Demo:** docs/demo/ss-trading-os-motion.mp4 (about 32 s).
+
+## ADR-027: Pipeline board redesign
+
+- **Status:** ACCEPTED 2026-12-03. Marc found the pipeline page "not professional".
+- **Problems seen in the old board:**
+  - Only four and a half of eight columns fit, and the rest were cut off without any cue.
+  - Each card carried a full size dropdown and an underlined link.
+  - Empty columns stretched to full height.
+  - The Sales / Suppliers switch did not show which board was open.
+  - A move the compliance rule forbids could be tried and was then refused by the server.
+- **New layout:**
+  - **Header:** title, plus a one line summary (on the board, ordering or approved, lost or rejected).
+  - **Switch:** an Apple style Sales / Suppliers switch with a sliding thumb.
+  - **Stage strip:** a strip showing every stage with its count. Its colour runs from light to full blue as stages progress, green for wins and red for losses. Clicking a stage scrolls to its column.
+  - **Columns:** glass columns with arrow buttons and fades at edges that have more beyond them.
+  - **Cards:** name, tags, screening state as a coloured dot with text, and a small "Move to..." menu.
+- **Moving cards:**
+  - Drag and drop with a mouse or trackpad. The menu does the same with a keyboard, a touch screen or a screen reader.
+  - Every move shows a confirmation with Undo.
+- **Compliance rule shown up front:**
+  - Screened, Approved and Active need a clear OFAC screening and an Owner or Partner. These columns say so.
+  - The menu disables these options with the reason, and a drop on them is refused with the reason.
+  - The rule lives in one shared constant used by both the server and the board (`STAGES_NEEDING_CLEAR_SCREENING`).
+- **Tests:** the M1 browser test now checks that Approved is locked before screening and open after a clear screening.

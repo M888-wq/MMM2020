@@ -79,6 +79,11 @@ test("M1 acceptance: seed suppliers screened, offline garage visit in under 30 s
   const contacted = page.locator('[data-stage="contacted"] .board-card');
   await expect(contacted).toHaveCount(8);
   await expect(page.locator('[data-stage="contacted"]')).toContainText("Rafic Bawab");
+  // Stages that need a clear OFAC screening are locked in the stage menu until the supplier is screened.
+  const firstMenu = page.locator('[data-stage="contacted"] .board-card select').first();
+  await expect(firstMenu.locator('option[value="approved"]')).toBeDisabled();
+  await expect(firstMenu.locator('option[value="price_list_received"]')).toBeEnabled();
+  await expect(page.getByTestId("pipeline-summary")).toContainText("8 on the board");
   await axe(page);
 
   // Import a list (file upload path) and screen everyone.
@@ -95,6 +100,7 @@ test("M1 acceptance: seed suppliers screened, offline garage visit in under 30 s
   await axe(page);
   await page.goto(`${BASE}/pipeline/suppliers`);
   await expect(page.locator('[data-stage="contacted"] [data-testid="screening-badge"][data-status="clear"]')).toHaveCount(8);
+  await expect(page.locator('[data-stage="contacted"] .board-card select').first().locator('option[value="approved"]')).toBeEnabled();
 
   // Offline: log a visit to a new garage from the Visits screen. Timed from opening the screen to saved.
   console.log(`[m1 step] offline visit at ${new Date().toISOString()}`);
