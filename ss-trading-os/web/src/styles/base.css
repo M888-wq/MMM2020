@@ -1168,3 +1168,69 @@ body {
   rotate: -8deg;
   scale: 1.08;
 }
+
+/* ---------- sidebar jump: the row lifts and its icon pops under the pointer ---------- */
+@media (min-width: 900px) {
+  .sidebar a {
+    transition:
+      background var(--dur-fast) var(--ease),
+      color var(--dur-fast) var(--ease),
+      translate 520ms var(--spring),
+      scale 520ms var(--spring),
+      box-shadow 220ms var(--ease);
+  }
+  .sidebar a .nav-icon {
+    transition:
+      scale 520ms var(--spring),
+      rotate 520ms var(--spring);
+  }
+  .sidebar a:hover {
+    translate: 0 -3px;
+    scale: 1.03;
+    box-shadow: 0 8px 18px -10px rgb(0 0 0 / 0.45);
+  }
+  .sidebar a:hover .nav-icon {
+    scale: 1.18;
+    rotate: -8deg;
+  }
+  .sidebar a:active {
+    translate: 0 0;
+    scale: 0.98;
+    transition-duration: var(--dur-fast);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sidebar a,
+  .sidebar a .nav-icon {
+    transition: none;
+  }
+  .sidebar a:hover,
+  .sidebar a:active {
+    translate: none;
+    scale: none;
+  }
+  .sidebar a:hover .nav-icon {
+    scale: none;
+    rotate: none;
+  }
+}
+
+/* ---------- background options under review (html[data-wall]) ---------- */
+html[data-wall] .wall-stage {
+  display: none;
+}
+html[data-wall="plain"] .wall {
+  background: var(--c-bg);
+}
+html[data-wall="tint"] .wall {
+  background: #e3ecfa;
+}
+:root[data-theme="dark"][data-wall="tint"] .wall {
+  background: #0b1a33;
+}
+html[data-wall="graphite"] .wall {
+  background: #dcdce1;
+}
+:root[data-theme="dark"][data-wall="graphite"] .wall {
+  background: #2c2c2e;
+}
