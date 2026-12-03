@@ -225,10 +225,6 @@ a {
     background: var(--c-surface-2);
     color: var(--c-text);
     font-weight: 600;
-    box-shadow: inset 3px 0 0 var(--c-primary);
-  }
-  [dir="rtl"] .sidebar a[aria-current="page"] {
-    box-shadow: inset -3px 0 0 var(--c-primary);
   }
   .topbar {
     background: transparent;
@@ -271,7 +267,7 @@ a {
 }
 
 /* ---------- surfaces ---------- */
-/* The one card style: frosted glass over the wallpaper. */
+/* The one card style (restyled flat in the listening room layer at the end of this file). */
 .card {
   background: var(--glass);
   -webkit-backdrop-filter: blur(30px) saturate(1.8);
@@ -1013,91 +1009,6 @@ body {
   }
 }
 
-/* ---------- 3D wallpaper (Wallpaper.tsx) ---------- */
-.wall {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  overflow: hidden;
-  background: var(--c-bg);
-  perspective: 1000px;
-  --sky-top: #d4e6ff;
-  --sky-bottom: #f6efff;
-  --glow-1: rgb(0 136 255 / 0.32);
-  --glow-2: rgb(97 85 245 / 0.22);
-  --glow-3: rgb(255 45 85 / 0.16);
-  --dune-1: #c9dfff;
-  --dune-2: #dad4ff;
-  --dune-3: #ffdcc4;
-  --dune-4: #ffd0db;
-}
-:root[data-theme="dark"] .wall {
-  --sky-top: #000000;
-  --sky-bottom: #08142b;
-  --glow-1: rgb(0 145 255 / 0.36);
-  --glow-2: rgb(109 124 255 / 0.26);
-  --glow-3: rgb(255 55 95 / 0.18);
-  --dune-1: #0b2552;
-  --dune-2: #1b1a55;
-  --dune-3: #2c1546;
-  --dune-4: #3b1131;
-}
-.wall-stage {
-  position: absolute;
-  inset: -6%;
-  transform-style: preserve-3d;
-  transform: rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
-  transition: transform 900ms var(--ease);
-}
-.wall-sky {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(var(--sky-top), var(--sky-bottom));
-  transform: translateZ(-400px) scale(1.4);
-}
-.wall-glow {
-  position: absolute;
-  width: 55vmax;
-  height: 55vmax;
-  border-radius: 50%;
-  filter: blur(60px);
-  transform: translateZ(-300px) scale(1.3);
-}
-.wall-glow-1 {
-  background: radial-gradient(closest-side, var(--glow-1), transparent);
-  top: -15%;
-  inset-inline-start: -10%;
-}
-.wall-glow-2 {
-  background: radial-gradient(closest-side, var(--glow-2), transparent);
-  top: -5%;
-  inset-inline-end: -15%;
-}
-.wall-glow-3 {
-  background: radial-gradient(closest-side, var(--glow-3), transparent);
-  top: 25%;
-  inset-inline-start: 35%;
-}
-.wall-dune {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-.wall-dune-1 { fill: var(--dune-1); transform: translateZ(-240px) scale(1.24); }
-.wall-dune-2 { fill: var(--dune-2); transform: translateZ(-160px) scale(1.16); }
-.wall-dune-3 { fill: var(--dune-3); transform: translateZ(-80px) scale(1.08); }
-.wall-dune-4 { fill: var(--dune-4); transform: translateZ(0); }
-@media (prefers-reduced-motion: no-preference) {
-  /* The one ambient motion: the coloured light drifts very slowly, like a sky changing. */
-  .wall-glow-1 { animation: drift 38s ease-in-out infinite alternate; }
-  .wall-glow-2 { animation: drift 46s ease-in-out infinite alternate-reverse; }
-  .wall-glow-3 { animation: drift 54s ease-in-out infinite alternate; }
-}
-@keyframes drift {
-  to { translate: 6vmax 4vmax; }
-}
-
 /* ---------- tilt tiles (Tilt.tsx): Apple TV style depth on the key numbers ---------- */
 .tilt {
   position: relative;
@@ -1150,21 +1061,517 @@ body {
   ::view-transition-new(*) {
     animation: none !important;
   }
-  .tilt,
-  .wall-stage {
+  .tilt {
     transition: none;
     transform: none;
   }
 }
 
-/* ---------- brand mark: a small glossy app icon ---------- */
+
+/* =====================================================================================
+ * Listening room layer (ADR-026). Black canvas, two charcoal panels, flat cards, one green
+ * accent, pill controls. Layout and motion are inspired by music streaming apps; no third
+ * party logo, artwork or font is used. Comes last so it wins over the earlier rules.
+ * ===================================================================================== */
+.nav-group-today { --tile: #1ed760; }
+.nav-group-money { --tile: #ffa42b; }
+.nav-group-deals { --tile: #509bf5; }
+.nav-group-system { --tile: #b3b3b3; }
+
+h1 {
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  font-size: clamp(1.9rem, 1.2rem + 2.4vw, 3rem);
+  line-height: 1.05;
+}
+h2 {
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-size: 1.3rem;
+}
+:lang(ar) h1,
+:lang(ar) h2 {
+  letter-spacing: 0;
+}
+
+/* panels */
+.panel-main {
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+}
+/* The colour wash at the top of the page, like the light from cover art. */
+.panel-main::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 340px;
+  background: linear-gradient(var(--c-wash), transparent);
+  z-index: -1;
+  pointer-events: none;
+}
+.card {
+  background: var(--c-surface);
+  border: 0;
+  border-radius: var(--radius-lg);
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.dev-banner {
+  position: fixed;
+  z-index: 50;
+  bottom: calc(var(--bottombar-h) + var(--sp-2) + env(safe-area-inset-bottom));
+  inset-inline-end: var(--sp-3);
+  border-radius: var(--radius-pill);
+  padding: var(--sp-1) var(--sp-3);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  pointer-events: none;
+}
+@media (max-width: 899px) {
+  body {
+    background: var(--c-panel);
+  }
+  .topbar {
+    background: color-mix(in srgb, var(--c-panel) 92%, transparent);
+    border-bottom: 0;
+  }
+  .bottombar {
+    background: linear-gradient(transparent, color-mix(in srgb, var(--c-bg) 92%, transparent) 45%);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border-top: 0;
+  }
+  .bottombar a[aria-current="page"] {
+    color: var(--c-text);
+    font-weight: 700;
+  }
+}
+@media (min-width: 900px) {
+  .shell {
+    height: 100dvh;
+    min-height: 0;
+    gap: var(--gap);
+    padding: var(--gap);
+  }
+  .sidebar,
+  .panel-main {
+    background: var(--c-panel);
+    border-radius: var(--radius-lg);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .sidebar {
+    position: static;
+    height: auto;
+    margin: 0;
+    padding: var(--sp-3) var(--sp-2) var(--sp-5);
+    overflow-x: hidden;
+    border: 0;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .dev-banner {
+    bottom: var(--sp-4);
+  }
+  /* The top bar sits on the page colour wash and turns solid once the page scrolls under it. */
+  .topbar {
+    background: color-mix(in srgb, var(--c-panel) 94%, transparent);
+  }
+  @supports (animation-timeline: scroll()) {
+    .topbar {
+      background: transparent;
+      animation: bar-solid linear both;
+      animation-timeline: scroll(nearest);
+      animation-range: 0 120px;
+    }
+  }
+}
+@keyframes bar-solid {
+  to {
+    background: var(--c-panel);
+    box-shadow: 0 6px 12px -6px rgb(0 0 0 / 0.4);
+  }
+}
+
+/* sidebar: library style rows with coloured tiles that jump out under the pointer */
+.sidebar-brand {
+  padding: var(--sp-2) var(--sp-3);
+  margin-bottom: var(--sp-2);
+  font-weight: 800;
+  font-size: var(--fs-lg);
+  letter-spacing: -0.02em;
+}
 .brand-mark {
-  background: linear-gradient(145deg, #1e6ef4, #0057b8 55%, #4b3fd9);
-  color: #ffffff;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.45), 0 4px 10px -4px rgb(0 102 204 / 0.6);
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-md);
+  background: var(--c-fill);
+  color: var(--c-on-fill);
+  font-weight: 800;
+  letter-spacing: -0.04em;
   transition: rotate 600ms var(--spring), scale 600ms var(--spring);
 }
 .brand:hover .brand-mark {
+  rotate: -10deg;
+  scale: 1.1;
+}
+.sidebar .nav-group-label {
+  color: var(--c-text);
+  font-weight: 700;
+  font-size: var(--fs-sm);
+  padding-inline: var(--sp-3);
+}
+.sidebar .nav-link {
+  --jump: 8px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: 52px;
+  padding: 6px var(--sp-2);
+  border-radius: var(--radius-md);
+  color: var(--c-text);
+  font-weight: 500;
+  text-decoration: none;
+  transition:
+    scale 520ms var(--spring),
+    background 150ms var(--ease);
+}
+[dir="rtl"] .sidebar .nav-link {
+  --jump: -8px;
+}
+.nav-tile {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-sm);
+  display: grid;
+  place-items: center;
+  background: linear-gradient(140deg, var(--tile), color-mix(in srgb, var(--tile) 60%, black));
+  color: #000000;
+  box-shadow: 0 4px 10px -2px rgb(0 0 0 / 0.45);
+  transition:
+    translate 520ms var(--spring),
+    rotate 520ms var(--spring),
+    scale 520ms var(--spring),
+    box-shadow 200ms var(--ease);
+}
+.nav-tile .nav-icon {
+  width: 20px;
+  height: 20px;
+}
+.nav-label {
+  display: inline-block;
+  transition: translate 520ms var(--spring);
+}
+/* The row stays put; its tile and name jump out under the pointer and settle with a small overshoot. */
+.sidebar .nav-link:hover {
+  background: var(--c-hover);
+  color: var(--c-text);
+}
+.sidebar .nav-link:hover .nav-label {
+  translate: var(--jump) 0;
+}
+.sidebar .nav-link:hover .nav-tile {
+  translate: calc(var(--jump) / 2) -2px;
   rotate: -8deg;
+  scale: 1.14;
+  box-shadow: 0 10px 18px -4px rgb(0 0 0 / 0.6);
+}
+.sidebar .nav-link:active {
+  scale: 0.97;
+  transition-duration: 120ms;
+}
+.sidebar .nav-link[aria-current="page"] {
+  background: var(--c-surface-2);
+  font-weight: 700;
+}
+.sidebar .nav-link[aria-current="page"] .nav-label {
+  color: var(--c-primary);
+}
+
+/* buttons: pills, the main one in the accent, all grow a little under the pointer */
+.btn {
+  --btn-bg: transparent;
+  --btn-fg: var(--c-text);
+  --btn-border: var(--c-text-muted);
+  font-weight: 700;
+  transition:
+    background var(--dur-fast) var(--ease),
+    border-color var(--dur-fast) var(--ease),
+    scale 450ms var(--spring);
+}
+.btn:hover:not(:disabled) {
+  --btn-bg: transparent;
+  --btn-border: var(--c-text);
+  scale: 1.04;
+}
+.btn-ghost {
+  --btn-border: transparent;
+}
+.btn-ghost:hover:not(:disabled) {
+  --btn-bg: var(--c-hover);
+  --btn-border: transparent;
+}
+.btn-primary {
+  --btn-bg: var(--c-fill);
+  --btn-fg: var(--c-on-fill);
+  --btn-border: var(--c-fill);
+}
+.btn-primary::after {
+  display: none;
+}
+.btn-primary:hover:not(:disabled) {
+  --btn-bg: color-mix(in srgb, var(--c-fill) 85%, white);
+  --btn-border: var(--btn-bg);
+  translate: none;
+  box-shadow: none;
+  scale: 1.04;
+}
+.btn:active:not(:disabled) {
+  scale: 0.96;
+}
+
+/* filter chips and tabs */
+.segmented,
+.tabs {
+  gap: var(--sp-2);
+  background: none;
+  border: 0;
+  padding: 0;
+}
+.segmented button,
+.tabs button {
+  min-height: 32px;
+  padding: 0 var(--sp-4);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--c-surface-2);
+  color: var(--c-text);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background 150ms var(--ease),
+    scale 450ms var(--spring);
+}
+.segmented button:hover,
+.tabs button:hover {
+  background: color-mix(in srgb, var(--c-surface-2) 85%, var(--c-text));
+}
+.segmented button:active,
+.tabs button:active {
+  scale: 0.95;
+}
+.segmented button[aria-pressed="true"],
+.tabs button[aria-selected="true"] {
+  background: var(--c-fill);
+  color: var(--c-on-fill);
+  box-shadow: none;
+}
+
+/* fields */
+.input,
+.select {
+  background: var(--c-surface-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  transition: border-color 150ms var(--ease);
+}
+.input:hover,
+.select:hover {
+  border-color: var(--c-text-muted);
+}
+.input:focus-visible,
+.select:focus-visible {
+  border-color: var(--c-text);
+}
+
+/* tables and lists: rows light up like tracks */
+.table tbody tr {
+  transition: background 120ms var(--ease);
+}
+.table tbody tr:hover {
+  background: var(--c-hover);
+}
+.table th {
+  color: var(--c-text-muted);
+  font-weight: 500;
+}
+
+/* key numbers */
+.tilt {
+  background: var(--c-hover);
+  border: 0;
+  border-radius: var(--radius-md);
+}
+.kpi-value {
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+/* menus and the search sheet open with a spring */
+dialog {
+  background: var(--c-surface-2);
+  color: var(--c-text);
+  border: 0;
+  border-radius: var(--radius-xl);
+  box-shadow: 0 24px 60px rgb(0 0 0 / 0.6);
+}
+dialog[open] {
+  animation: sheet-in 420ms var(--spring);
+}
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    translate: 0 24px;
+    scale: 0.97;
+  }
+}
+
+/* alerts: tinted fills instead of outlines */
+.alert {
+  border: 0;
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, currentColor 13%, var(--c-surface));
+}
+.alert > .nav-icon {
+  flex: none;
+}
+
+/* Command Center quick access: two to four columns of wide tiles */
+.quick-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--gap);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (min-width: 1100px) {
+  .quick-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.quick-tile {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  height: 64px;
+  padding-inline-end: var(--sp-3);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: color-mix(in srgb, var(--c-text) 9%, transparent);
+  color: var(--c-text);
+  font-weight: 700;
+  text-decoration: none;
+  transition: background 200ms var(--ease);
+}
+.quick-tile:hover {
+  background: color-mix(in srgb, var(--c-text) 18%, transparent);
+}
+.quick-art {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(140deg, var(--tile), color-mix(in srgb, var(--tile) 55%, black));
+  color: #000000;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.5);
+}
+.quick-art .nav-icon {
+  width: 28px;
+  height: 28px;
+}
+.quick-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  line-height: 1.2;
+}
+/* The one rewarding moment: a round accent button rises into the tile under the pointer. */
+.quick-go {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--c-fill);
+  color: var(--c-on-fill);
+  box-shadow: 0 8px 8px rgb(0 0 0 / 0.3);
+  opacity: 0;
+  translate: 0 8px;
+  scale: 0.7;
+  transition:
+    opacity 180ms var(--ease),
+    translate 480ms var(--spring),
+    scale 480ms var(--spring);
+}
+.quick-go .nav-icon {
+  width: 16px;
+  height: 16px;
+  stroke-width: 3;
+}
+[dir="rtl"] .quick-go .nav-icon {
+  scale: -1 1;
+}
+.quick-tile:hover .quick-go,
+.quick-tile:focus-visible .quick-go {
+  opacity: 1;
+  translate: 0 0;
+  scale: 1;
+}
+.quick-tile:hover .quick-go:hover {
   scale: 1.08;
+}
+@media (max-width: 520px) {
+  .quick-tile {
+    height: 56px;
+    font-size: var(--fs-sm);
+  }
+  .quick-art {
+    width: 56px;
+    height: 56px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar .nav-link,
+  .nav-tile,
+  .nav-label,
+  .quick-go,
+  .btn,
+  .segmented button,
+  .tabs button,
+  .brand-mark {
+    transition: none;
+  }
+  .sidebar .nav-link:hover .nav-label,
+  .btn:hover:not(:disabled),
+  .btn-primary:hover:not(:disabled) {
+    translate: none;
+    scale: none;
+  }
+  .sidebar .nav-link:hover .nav-tile,
+  .brand:hover .brand-mark {
+    translate: none;
+    rotate: none;
+    scale: none;
+  }
+  dialog[open] {
+    animation: none;
+  }
+  .topbar {
+    animation: none;
+    background: color-mix(in srgb, var(--c-panel) 94%, transparent);
+  }
 }

@@ -186,5 +186,17 @@ test("M2 acceptance: offline SYP expense at the parallel rate shows correctly in
       await axe(page);
       await shot(page, `${name}-light-en`);
     }
+
+    step("hover motion review");
+    await page.goto(`${BASE}/settings`);
+    await page.getByRole("button", { name: "Dark" }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    await page.goto(`${BASE}/`);
+    await page.locator(".sidebar").getByRole("link", { name: "Exchange rates" }).hover();
+    await page.waitForTimeout(700);
+    await shot(page, "hover-sidebar-en");
+    await page.locator(".quick-grid").getByRole("link", { name: "Market prices" }).hover();
+    await page.waitForTimeout(700);
+    await shot(page, "hover-tile-en");
   }
 });

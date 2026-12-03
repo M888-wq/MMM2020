@@ -1,4 +1,4 @@
-import { useId, useMemo, useState, type PointerEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type PointerEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 export interface Series {
@@ -18,12 +18,24 @@ export function LineChart({ series, format, formatX, title, height = 220 }: { se
   const { t } = useTranslation();
   const id = useId();
   const [hover, setHover] = useState<string | null>(null);
-  const W = 420;
+  // Drawn at the width it is shown at, so labels stay at their set size instead of stretching with the card.
+  const plot = useRef<HTMLDivElement>(null);
+  const [W, setW] = useState(420);
   const H = height;
   const pad = { l: 58, r: 96, t: 14, b: 30 };
   const xs = useMemo(() => [...new Set(series.flatMap((s) => s.points.map((p) => p.x)))].sort(), [series]);
   const ys = series.flatMap((s) => s.points.map((p) => p.y));
-  if (xs.length === 0 || ys.length === 0) return null;
+  const hasData = xs.length > 0 && ys.length > 0;
+  useEffect(() => {
+    const el = plot.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(([e]) => {
+      if (e) setW(Math.max(280, Math.round(e.contentRect.width)));
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [hasData]);
+  if (!hasData) return null;
   let lo = Math.min(...ys);
   let hi = Math.max(...ys);
   if (lo === hi) {
@@ -68,7 +80,7 @@ export function LineChart({ series, format, formatX, title, height = 220 }: { se
           ))}
         </ul>
       )}
-      <div className="chart-plot" dir="ltr">
+      <div className="chart-plot" dir="ltr" ref={plot}>
         <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={summary} onPointerMove={onMove} onPointerDown={onMove} onPointerLeave={() => setHover(null)}>
           {ticks.map((v, i) => (
             <g key={i}>

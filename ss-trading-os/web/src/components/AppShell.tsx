@@ -7,7 +7,6 @@ import { can, type Role } from "../../../shared/permissions.js";
 import { Icon, type IconName } from "./Icon.js";
 import { SyncIndicator } from "./SyncIndicator.js";
 import { CommandPalette } from "./CommandPalette.js";
-import { Wallpaper } from "./Wallpaper.js";
 
 export type NavGroup = "today" | "money" | "deals" | "system";
 interface NavItem {
@@ -55,14 +54,13 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <>
-      <Wallpaper />
       <a className="skip-link" href="#main">
         {t("app.skipToContent")}
       </a>
       {instance && instance !== "live" && <div className="dev-banner">{t("app.instanceDev")}</div>}
       <div className="shell">
         <nav className="sidebar" aria-label={t("nav.menu")}>
-          <Link href="/" className="brand" style={{ marginBottom: "var(--sp-4)", paddingInline: "var(--sp-3)" }}>
+          <Link href="/" className="brand sidebar-brand">
             <span className="brand-mark" aria-hidden>
               SS
             </span>
@@ -72,21 +70,23 @@ export function AppShell({ children }: { children: ReactNode }) {
             const inGroup = items.filter((i) => i.group === g);
             if (inGroup.length === 0) return null;
             return (
-              <div key={g} className="nav-group" role="group" aria-labelledby={`nav-g-${g}`}>
+              <div key={g} className={`nav-group nav-group-${g}`} role="group" aria-labelledby={`nav-g-${g}`}>
                 <span className="nav-group-label" id={`nav-g-${g}`}>
                   {t(`nav.groups.${g}`)}
                 </span>
                 {inGroup.map((i) => (
-                  <Link key={i.href} href={i.href} aria-current={current(i.href)}>
-                    <Icon name={i.icon} />
-                    {i.label}
+                  <Link key={i.href} href={i.href} aria-current={current(i.href)} className="nav-link">
+                    <span className="nav-tile" aria-hidden>
+                      <Icon name={i.icon} />
+                    </span>
+                    <span className="nav-label">{i.label}</span>
                   </Link>
                 ))}
               </div>
             );
           })}
         </nav>
-        <div>
+        <div className="panel-main">
           <header className="topbar">
             <Link href="/" className="brand" aria-label={t("app.name")}>
               <span className="brand-mark" aria-hidden>

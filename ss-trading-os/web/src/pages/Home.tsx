@@ -10,6 +10,7 @@ const formatDateLong = (p: FormatPrefs) =>
   new Intl.DateTimeFormat(p.language === "ar" ? `ar-SY-u-nu-${p.digits}` : `en-US-u-nu-${p.digits}`, { dateStyle: "full", timeZone: p.timeZone, calendar: "gregory" }).format(new Date());
 import { partyName, today, useParties } from "../lib/data.js";
 import { Icon } from "../components/Icon.js";
+import { navItems } from "../components/AppShell.js";
 import { alertText } from "../lib/alerts.js";
 import type { TaskRecord, VisitRecord } from "../../../shared/sync.js";
 import { can } from "../../../shared/permissions.js";
@@ -162,6 +163,9 @@ export function HomePage() {
   );
 
   const unread = inbox.filter((i) => !i.read_at);
+  const shortcuts = navItems(t, me?.role)
+    .filter((i) => i.href !== "/" && i.group !== "system")
+    .slice(0, 8);
 
   return (
     <div className="stack">
@@ -194,6 +198,27 @@ export function HomePage() {
           <p>{t("errors.offline")}</p>
         </div>
       )}
+
+      <nav aria-labelledby="jump-h">
+        <h2 id="jump-h" className="visually-hidden">
+          {t("home.jumpTo")}
+        </h2>
+        <ul className="quick-grid">
+          {shortcuts.map((i) => (
+            <li key={i.href}>
+              <Link href={i.href} className={`quick-tile nav-group-${i.group}`}>
+                <span className="quick-art" aria-hidden>
+                  <Icon name={i.icon} />
+                </span>
+                <span className="quick-label">{i.label}</span>
+                <span className="quick-go" aria-hidden>
+                  <Icon name="go" />
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
 
       <section className="card" aria-labelledby="alerts-h">
         <h2 id="alerts-h">{t("home.alerts")}</h2>

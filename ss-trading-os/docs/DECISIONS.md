@@ -211,7 +211,7 @@ Versions below were read from the npm registry on 2026-12-01 and must be re-chec
 
 ## ADR-025: Apple color system, 3D wallpaper and motion
 
-- **Status:** ACCEPTED 2026-12-02. Marc asked for "the color themes of Apple", animations and 3D design.
+- **Status:** SUPERSEDED by ADR-026 on 2026-12-03 (colors, wallpaper). Spring easing, view transitions and tilt tiles are kept. Originally accepted 2026-12-02 when Marc asked for "the color themes of Apple", animations and 3D design.
 - **Source of the colors:** Apple's Human Interface Guidelines color page (the June 2025 update), read on 2026-12-02 from Apple's own data file. Values used:
   - Gray 6 #F2F2F7 and #1C1C1E, separators, system blue #0088FF (light) and #0091FF (dark).
   - Apple's increased contrast variants: blue #1E6EF4 and #5CB8FF, orange #C55300 and #FFA056, green #008932 and #4AD968, red #FF6165, gray #6C6C70 and #AEAEB2.
@@ -228,3 +228,24 @@ Versions below were read from the npm registry on 2026-12-01 and must be re-chec
   - **Buttons:** spring on press; the main button lifts on hover.
   - **Accessibility:** all motion is off when the device asks for reduced motion. Parallax and tilt are mouse and trackpad only, so phones stay static and save battery.
 - **Charts:** Apple blue, orange and green (increased contrast in light, deepened in dark), validated for colorblind separation and 3:1 against the surface.
+
+## ADR-026: Listening room layout (music streaming style)
+
+- **Status:** ACCEPTED 2026-12-03. Marc asked for the design to be "as close to Spotify's as possible", with sidebar names that jump out under the mouse. He sent two phone screenshots: the home screen and a track menu.
+- **What we copy and what we do not:**
+  - We copy the layout and feel: a black canvas, two rounded charcoal panels, flat cards, pill chips, quick access tiles and a menu that opens like a sheet.
+  - We do not use Spotify's logo, name, artwork or font. Their font is proprietary and cannot be shipped.
+- **Colors:** set by us and checked by `test/web/contrast.test.ts` (WCAG AA in both themes, now including the panel color).
+  - Dark: canvas #000000, panels #121212, cards #181818, raised #282828, text #FFFFFF, gray #B3B3B3, accent #1ED760 with black text on it.
+  - Light: canvas #E8E8E8, panels #FFFFFF, text #121212, gray #5C5C5C, green text #08692D; the accent fill stays #1ED760 with black text.
+  - Menu groups get a tile color: today green, money amber, deals blue, system gray.
+- **Type:** Figtree (SIL Open Font License), bundled through @fontsource, so it works offline at $0. Headings are 800 weight with tight tracking. Arabic stays on IBM Plex Sans Arabic.
+- **Motion (all off under reduced motion):**
+  - Sidebar rows: the tile tilts and grows and the name slides out with a spring. The row itself stays inside the sidebar.
+  - Quick access tiles: a round green button rises in on hover or keyboard focus.
+  - Buttons grow a little on hover and shrink on press.
+  - Menus and search open with a spring.
+  - The top bar turns solid as the page scrolls under it (CSS scroll timeline, with a solid bar as fallback).
+- **Removed:** the 3D desert wallpaper (Wallpaper.tsx) and the frosted glass. Neither fits a flat dark layout, and the GPU stays idle.
+- **Also fixed:** line charts now draw at the width they are shown at, so their labels no longer stretch to twice their size on a wide screen.
+- **Skills search:** a GitHub search for motion design skills on 2026-12-03 found only video rendering skills, not interface motion skills, so none was installed.
