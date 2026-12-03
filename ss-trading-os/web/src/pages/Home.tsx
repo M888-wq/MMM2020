@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "wouter";
 import { Tilt } from "../components/Tilt.js";
+import { CountUp } from "../components/CountUp.js";
 import { useApp, useLive } from "../state/app.js";
 import { api } from "../lib/api.js";
 import { formatDate, formatDateTime, type FormatPrefs } from "../lib/format.js";
@@ -55,18 +56,22 @@ function CashCard() {
         <Tilt className="kpi">
           <span className="muted">{t("numbers.home.cashAtParallel")}</span>
           <span className="kpi-value" data-testid="kpi-cash">
-            {s.accounts.length === 0 ? t("numbers.money.noAccounts") : s.totalUsdAtRate === null ? t("numbers.money.totalMissing", { list: s.missingRateFor.join(", ") }) : usd(s.totalUsdAtRate, prefs)}
+            {s.accounts.length === 0 ? t("numbers.money.noAccounts") : s.totalUsdAtRate === null ? t("numbers.money.totalMissing", { list: s.missingRateFor.join(", ") }) : <CountUp value={s.totalUsdAtRate} format={(n) => usd(n, prefs)} />}
           </span>
           {rateDates && <span className="muted" style={{ fontSize: "var(--fs-xs)" }}>{t("numbers.home.rateDates", { list: rateDates })}</span>}
         </Tilt>
         <Tilt className="kpi">
           <span className="muted">{t("numbers.money.inTransit")}</span>
-          <span className="kpi-value">{usd(s.inTransit.bookUsd, prefs)}</span>
+          <span className="kpi-value">
+            <CountUp value={s.inTransit.bookUsd} format={(n) => usd(n, prefs)} />
+          </span>
         </Tilt>
         {s.monthToDate && (
           <Tilt className="kpi">
             <span className="muted">{t("numbers.home.spentThisMonth")}</span>
-            <span className="kpi-value">{usd(s.monthToDate.expenses, prefs)}</span>
+            <span className="kpi-value">
+              <CountUp value={s.monthToDate.expenses} format={(n) => usd(n, prefs)} />
+            </span>
           </Tilt>
         )}
         {stalePrices > 0 && (

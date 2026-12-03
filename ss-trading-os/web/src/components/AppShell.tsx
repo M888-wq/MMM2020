@@ -7,7 +7,6 @@ import { can, type Role } from "../../../shared/permissions.js";
 import { Icon, type IconName } from "./Icon.js";
 import { SyncIndicator } from "./SyncIndicator.js";
 import { CommandPalette } from "./CommandPalette.js";
-import { Wallpaper } from "./Wallpaper.js";
 
 export type NavGroup = "today" | "money" | "deals" | "system";
 interface NavItem {
@@ -55,7 +54,6 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <>
-      <Wallpaper />
       <a className="skip-link" href="#main">
         {t("app.skipToContent")}
       </a>

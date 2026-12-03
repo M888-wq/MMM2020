@@ -27,26 +27,32 @@ h1,
 h2,
 h3 {
   font-family: var(--font-display);
-  line-height: 1.2;
+  line-height: 1.15;
   margin: 0 0 var(--sp-3);
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font-weight: 800;
+  letter-spacing: -0.015em;
 }
 :lang(ar) h1,
 :lang(ar) h2,
 :lang(ar) h3 {
-  font-family: -apple-system, BlinkMacSystemFont, "IBM Plex Sans Arabic", var(--font-display);
-  font-weight: 600;
+  font-family: var(--font-display-ar);
+  font-weight: 800;
+  letter-spacing: 0;
 }
 h1 {
-  font-size: var(--fs-2xl);
+  font-size: var(--fs-3xl);
+  font-weight: 900;
+  letter-spacing: -0.025em;
+}
+:lang(ar) h1 {
+  font-weight: 800;
 }
 h2 {
-  font-size: var(--fs-lg);
+  font-size: 1.3rem;
 }
 @media (min-width: 900px) {
   h1 {
-    font-size: var(--fs-3xl);
+    font-size: var(--fs-4xl);
   }
 }
 h3 {
@@ -271,7 +277,7 @@ a {
 }
 
 /* ---------- surfaces ---------- */
-/* The one card style: frosted glass over the wallpaper. */
+/* The one card style: frosted glass over the soft blue background. */
 .card {
   background: var(--glass);
   -webkit-backdrop-filter: blur(30px) saturate(1.8);
@@ -1013,91 +1019,6 @@ body {
   }
 }
 
-/* ---------- 3D wallpaper (Wallpaper.tsx) ---------- */
-.wall {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  overflow: hidden;
-  background: var(--c-bg);
-  perspective: 1000px;
-  --sky-top: #d4e6ff;
-  --sky-bottom: #f6efff;
-  --glow-1: rgb(0 136 255 / 0.32);
-  --glow-2: rgb(97 85 245 / 0.22);
-  --glow-3: rgb(255 45 85 / 0.16);
-  --dune-1: #c9dfff;
-  --dune-2: #dad4ff;
-  --dune-3: #ffdcc4;
-  --dune-4: #ffd0db;
-}
-:root[data-theme="dark"] .wall {
-  --sky-top: #000000;
-  --sky-bottom: #08142b;
-  --glow-1: rgb(0 145 255 / 0.36);
-  --glow-2: rgb(109 124 255 / 0.26);
-  --glow-3: rgb(255 55 95 / 0.18);
-  --dune-1: #0b2552;
-  --dune-2: #1b1a55;
-  --dune-3: #2c1546;
-  --dune-4: #3b1131;
-}
-.wall-stage {
-  position: absolute;
-  inset: -6%;
-  transform-style: preserve-3d;
-  transform: rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
-  transition: transform 900ms var(--ease);
-}
-.wall-sky {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(var(--sky-top), var(--sky-bottom));
-  transform: translateZ(-400px) scale(1.4);
-}
-.wall-glow {
-  position: absolute;
-  width: 55vmax;
-  height: 55vmax;
-  border-radius: 50%;
-  filter: blur(60px);
-  transform: translateZ(-300px) scale(1.3);
-}
-.wall-glow-1 {
-  background: radial-gradient(closest-side, var(--glow-1), transparent);
-  top: -15%;
-  inset-inline-start: -10%;
-}
-.wall-glow-2 {
-  background: radial-gradient(closest-side, var(--glow-2), transparent);
-  top: -5%;
-  inset-inline-end: -15%;
-}
-.wall-glow-3 {
-  background: radial-gradient(closest-side, var(--glow-3), transparent);
-  top: 25%;
-  inset-inline-start: 35%;
-}
-.wall-dune {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-.wall-dune-1 { fill: var(--dune-1); transform: translateZ(-240px) scale(1.24); }
-.wall-dune-2 { fill: var(--dune-2); transform: translateZ(-160px) scale(1.16); }
-.wall-dune-3 { fill: var(--dune-3); transform: translateZ(-80px) scale(1.08); }
-.wall-dune-4 { fill: var(--dune-4); transform: translateZ(0); }
-@media (prefers-reduced-motion: no-preference) {
-  /* The one ambient motion: the coloured light drifts very slowly, like a sky changing. */
-  .wall-glow-1 { animation: drift 38s ease-in-out infinite alternate; }
-  .wall-glow-2 { animation: drift 46s ease-in-out infinite alternate-reverse; }
-  .wall-glow-3 { animation: drift 54s ease-in-out infinite alternate; }
-}
-@keyframes drift {
-  to { translate: 6vmax 4vmax; }
-}
-
 /* ---------- tilt tiles (Tilt.tsx): Apple TV style depth on the key numbers ---------- */
 .tilt {
   position: relative;
@@ -1136,13 +1057,13 @@ body {
   animation: page-out 160ms var(--ease) both;
 }
 ::view-transition-new(page) {
-  animation: page-in 420ms var(--spring) both;
+  animation: page-in 200ms var(--ease) both;
 }
 @keyframes page-out {
   to { opacity: 0; scale: 0.985; }
 }
 @keyframes page-in {
-  from { opacity: 0; scale: 0.97; translate: 0 10px; }
+  from { opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*),
@@ -1150,8 +1071,7 @@ body {
   ::view-transition-new(*) {
     animation: none !important;
   }
-  .tilt,
-  .wall-stage {
+  .tilt {
     transition: none;
     transform: none;
   }
@@ -1215,22 +1135,205 @@ body {
   }
 }
 
-/* ---------- background options under review (html[data-wall]) ---------- */
-html[data-wall] .wall-stage {
-  display: none;
+/* =====================================================================================
+ * Motion pass (ADR-026). Springs only, short, and each one answers something: a page
+ * arriving, the pointer resting, a click, a result. Everything is off under reduced motion.
+ * Entrances move things into place without fading them, so text is always readable.
+ * Entrances fill backwards only, so hover transitions still run once they finish.
+ * ===================================================================================== */
+
+/* Titles and key numbers share the rounded display face. */
+.kpi-value {
+  font-family: var(--font-display);
+  font-weight: 800;
+  letter-spacing: -0.01em;
 }
-html[data-wall="plain"] .wall {
-  background: var(--c-bg);
+:lang(ar) .kpi-value {
+  font-family: var(--font-display-ar);
 }
-html[data-wall="tint"] .wall {
-  background: #e3ecfa;
+
+@media (prefers-reduced-motion: no-preference) {
+  /* A page arrives: its sections rise into place one after another, like widgets on a Mac desktop. */
+  .main > .stack > *,
+  .main > div > .stack > * {
+    animation: rise var(--spring-snappy-dur) var(--spring-snappy) backwards;
+  }
+  .main > .stack > :nth-child(2) { animation-delay: 40ms; }
+  .main > .stack > :nth-child(3) { animation-delay: 80ms; }
+  .main > .stack > :nth-child(4) { animation-delay: 120ms; }
+  .main > .stack > :nth-child(5) { animation-delay: 160ms; }
+  .main > .stack > :nth-child(n + 6) { animation-delay: 200ms; }
+
+  /* Alerts slide in from the reading side, one by one. */
+  .alert {
+    animation: slide-in var(--spring-snappy-dur) var(--spring-snappy) backwards;
+  }
+  .alert:nth-child(2) { animation-delay: 60ms; }
+  .alert:nth-child(3) { animation-delay: 120ms; }
+  .alert:nth-child(4) { animation-delay: 180ms; }
+  .alert:nth-child(n + 5) { animation-delay: 240ms; }
+
+  /* Search opens like Spotlight: it drops in and settles, the page behind blurs. */
+  dialog[open] {
+    animation: spotlight-in var(--spring-bouncy-dur) var(--spring-bouncy);
+  }
+  dialog[open]::backdrop {
+    animation: backdrop-in 240ms var(--ease) both;
+  }
+
+  /* Toasts pop in like notifications. */
+  .toast {
+    animation: toast-in var(--spring-bouncy-dur) var(--spring-bouncy) backwards;
+  }
+
+  /* Ticking a task off: the check pops. */
+  .check[aria-pressed="true"] svg {
+    animation: pop var(--spring-bouncy-dur) var(--spring-bouncy);
+  }
+
+  /* While syncing, the sync icon turns. */
+  .sync-pill[data-state="syncing"] svg {
+    animation: spin 900ms linear infinite;
+  }
+
+  /* Badges and the status pill grow in when they first show. */
+  .badge,
+  .sync-pill {
+    animation: grow-in var(--spring-bouncy-dur) var(--spring-bouncy) backwards;
+  }
 }
-:root[data-theme="dark"][data-wall="tint"] .wall {
-  background: #0b1a33;
+
+/* Pointer only (mouse, trackpad): hover effects on a desktop. */
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  /* Cards lift a little under the pointer, unless you are typing in them. */
+  .card {
+    transition:
+      translate var(--spring-snappy-dur) var(--spring-snappy),
+      box-shadow 240ms var(--ease);
+  }
+  .card:hover:not(:focus-within) {
+    translate: 0 -3px;
+    box-shadow:
+      inset 0 1px 0 var(--glass-shine),
+      0 22px 50px -20px rgb(0 0 0 / 0.45);
+  }
+
+  /* Sidebar: like the Dock, the neighbours of the item under the pointer rise a little too. */
+  .sidebar a:hover + a,
+  .sidebar a:has(+ a:hover) {
+    translate: 0 -1px;
+    scale: 1.012;
+  }
+
+  /* Icons inside buttons answer the pointer. */
+  .btn svg {
+    transition:
+      rotate var(--spring-bouncy-dur) var(--spring-bouncy),
+      scale var(--spring-bouncy-dur) var(--spring-bouncy),
+      translate var(--spring-bouncy-dur) var(--spring-bouncy);
+  }
+  .btn:hover svg[data-icon="plus"] {
+    rotate: 90deg;
+    scale: 1.15;
+  }
+  .btn:hover svg[data-icon="search"] {
+    rotate: -12deg;
+    scale: 1.15;
+  }
+  .btn:hover svg[data-icon="sync"] {
+    rotate: 180deg;
+  }
+  .btn:hover svg[data-icon="trash"] {
+    rotate: -10deg;
+    translate: 0 -1px;
+  }
+
+  /* Key number tiles pop slightly towards you, on top of their tilt. */
+  .tilt:hover {
+    scale: 1.03;
+  }
+  .tilt {
+    transition:
+      transform 600ms var(--spring),
+      scale var(--spring-bouncy-dur) var(--spring-bouncy);
+  }
+
+  /* Table rows and list rows light up under the pointer. */
+  .table tbody tr,
+  .list > li {
+    transition: background 150ms var(--ease);
+  }
+  .table tbody tr:hover,
+  .list > li:hover {
+    background: color-mix(in srgb, var(--c-primary) 7%, transparent);
+  }
+
+  /* The brand mark turns and grows, like an app icon picked up. */
+  .brand-mark {
+    transition:
+      rotate var(--spring-bouncy-dur) var(--spring-bouncy),
+      scale var(--spring-bouncy-dur) var(--spring-bouncy);
+  }
 }
-html[data-wall="graphite"] .wall {
-  background: #dcdce1;
+
+@keyframes rise {
+  from {
+    translate: 0 18px;
+    scale: 0.98;
+  }
 }
-:root[data-theme="dark"][data-wall="graphite"] .wall {
-  background: #2c2c2e;
+@keyframes slide-in {
+  from {
+    translate: -14px 0;
+  }
+}
+[dir="rtl"] .alert {
+  animation-name: slide-in-rtl;
+}
+@keyframes slide-in-rtl {
+  from {
+    translate: 14px 0;
+  }
+}
+@keyframes spotlight-in {
+  from {
+    opacity: 0;
+    translate: 0 -14px;
+    scale: 0.94;
+  }
+}
+@keyframes backdrop-in {
+  from {
+    opacity: 0;
+  }
+}
+dialog::backdrop {
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+@keyframes toast-in {
+  from {
+    translate: 0 24px;
+    scale: 0.9;
+  }
+}
+@keyframes pop {
+  0% {
+    scale: 0.5;
+  }
+}
+@keyframes spin {
+  to {
+    rotate: 360deg;
+  }
+}
+@keyframes grow-in {
+  from {
+    scale: 0.85;
+  }
+}
+
+/* The page area takes focus only as the skip link and dialog return target; it needs no ring of its own. */
+.main:focus {
+  outline: none;
 }

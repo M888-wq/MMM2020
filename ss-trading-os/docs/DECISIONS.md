@@ -211,7 +211,7 @@ Versions below were read from the npm registry on 2026-12-01 and must be re-chec
 
 ## ADR-025: Apple color system, 3D wallpaper and motion
 
-- **Status:** ACCEPTED 2026-12-02. Marc asked for "the color themes of Apple", animations and 3D design.
+- **Status:** ACCEPTED 2026-12-02, partly replaced by ADR-026 on 2026-12-03 (background, title font, motion). Marc asked for "the color themes of Apple", animations and 3D design.
 - **Source of the colors:** Apple's Human Interface Guidelines color page (the June 2025 update), read on 2026-12-02 from Apple's own data file. Values used:
   - Gray 6 #F2F2F7 and #1C1C1E, separators, system blue #0088FF (light) and #0091FF (dark).
   - Apple's increased contrast variants: blue #1E6EF4 and #5CB8FF, orange #C55300 and #FFA056, green #008932 and #4AD968, red #FF6165, gray #6C6C70 and #AEAEB2.
@@ -228,3 +228,34 @@ Versions below were read from the npm registry on 2026-12-01 and must be re-chec
   - **Buttons:** spring on press; the main button lifts on hover.
   - **Accessibility:** all motion is off when the device asks for reduced motion. Parallax and tilt are mouse and trackpad only, so phones stay static and save battery.
 - **Charts:** Apple blue, orange and green (increased contrast in light, deepened in dark), validated for colorblind separation and 3:1 against the surface.
+
+## ADR-026: One color background, rounded titles, Apple style motion
+
+- **Status:** ACCEPTED 2026-12-03.
+  - Marc first rejected a music streaming style redesign; it was reverted the same day and is kept only in git history (commit 52a1be3).
+  - He then asked to keep the Apple design and make three changes:
+    - menu items that jump under the mouse;
+    - a single color, see-through Apple style background;
+    - titles in a different, thicker font, and more motion, desktop first.
+  - He chose background option B out of three he was shown.
+- **Background:** one soft blue, #E3ECFA in light and #0B1A33 in dark, under the existing glass panels. The 3D desert wallpaper is removed. Light gray text moved from #6C6C70 to #636366 to keep 4.5:1 on the new color (contrast test).
+- **Type:**
+  - Titles and key numbers use a heavy rounded face: SF Pro Rounded on Apple devices (through `ui-rounded`), Nunito elsewhere, Tajawal for Arabic. All of these are free: the first ships with Apple devices, and the bundled ones use the SIL Open Font License.
+  - Body text stays San Francisco on Apple devices and IBM Plex elsewhere.
+  - Page titles are 2.6rem at weight 900 on a desktop.
+- **Motion research:** Apple's guidance is to use motion only to show what changed, and to prefer springs over fixed curves ([HIG Motion](https://developer.apple.com/design/human-interface-guidelines/motion), [WWDC23 Animate with springs](https://developer.apple.com/videos/play/wwdc2023/10158/)). Two springs are computed from Apple's duration and bounce model:
+  - snappy: 0.4 s, bounce 0.15;
+  - bouncy: 0.5 s, bounce 0.3.
+- **What moves (all off under reduced motion; hover effects only with a mouse or trackpad):**
+  - Page sections rise into place one after another. Alerts slide in from the reading side.
+  - Menu items lift and their icons pop and tilt. Their neighbours rise a little, like the Dock.
+  - Cards lift under the pointer unless you are typing in them. Key number tiles tilt and grow a little.
+  - Key numbers count up to their value. The exact value is always in the page for screen readers.
+  - Search opens like Spotlight over a blurred page. Toasts pop in like notifications.
+  - Ticking a task pops the check. The sync icon turns while syncing. Badges grow in.
+  - Button icons react: the plus turns, the search glass tilts.
+- **Readability:** entrances move things but never fade them, so text is readable (and passes the automated accessibility check) from the first frame.
+- **Also fixed:**
+  - Line charts draw at their shown width, so labels no longer stretch on a wide screen.
+  - The page area no longer shows a focus ring after a dialog closes.
+- **Demo:** docs/demo/ss-trading-os-motion.mp4 (about 32 s).

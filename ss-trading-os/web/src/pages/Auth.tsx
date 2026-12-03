@@ -3,7 +3,6 @@ import { useTranslation } from "react-i18next";
 import { useLocation } from "wouter";
 import { api, ApiError, OfflineError } from "../lib/api.js";
 import { useApp, type AuthStatus, type Me } from "../state/app.js";
-import { Wallpaper } from "../components/Wallpaper.js";
 import type { Language } from "../i18n/index.js";
 
 function errorText(e: unknown, t: (k: string) => string): string {
@@ -28,7 +27,6 @@ function LanguageSwitch() {
 function AuthFrame({ title, children }: { title: string; children: ReactNode }) {
   return (
     <main className="auth-wrap" id="main">
-      <Wallpaper />
       <div className="card auth-card stack">
         <div className="row" style={{ justifyContent: "space-between" }}>
           <span className="brand">
